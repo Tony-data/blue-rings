@@ -69,7 +69,7 @@ export function Board({ pings, name, phone }: { pings: Ping[]; name: string; pho
 
       <Section id="moves" index="01" eyebrow="Every market" title="Fast moves">
         {moves.length === 0 ? (
-          <Empty>No fast moves yet. Any outcome that rises 10¢ in 10 minutes shows up here.</Empty>
+          <Empty>No fast moves yet. Any outcome that rises 7¢ in 10 minutes shows up here.</Empty>
         ) : (
           moves.slice(0, 50).map((p) => <Row key={p.id} p={p} />)
         )}
