@@ -13,7 +13,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Wallets",
     rows: [
       ["Only the tracked wallets ping (see Wallets). Nothing pings for anyone else.", "data/watchlist.json"],
-      ["Each wallet is checked every 15 seconds.", "rules.py · poll_seconds = 15"],
+      ["Each wallet is checked every 5 seconds, skipping Polymarket's 5-minute cache.", "rules.py · poll_seconds = 5"],
     ],
   },
   {
