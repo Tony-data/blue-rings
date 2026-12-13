@@ -50,16 +50,16 @@ export async function POST(request: Request) {
   const sql = await db();
   const rows = (await sql`
     insert into sig_pings (source_id, trade_ts, kind, headline, body, url, wallets, side, outcome, title, price, usd,
-      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text)
+      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold)
     values (${sourceId}, ${tradeTs}, ${kind}, ${headline}, ${body}, ${url}, ${str(b.wallets, 500)}, ${str(b.side, 10)},
       ${str(b.outcome, 200)}, ${str(b.title, 500)}, ${num(b.price)}, ${num(b.usd)}, ${str(b.token_id, 100)},
       ${str(b.condition_id, 100)}, ${str(b.grade, 20)}, ${num(b.score)}, ${JSON.stringify(why)}::jsonb, ${num(b.price_now)},
-      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)})
+      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${str(b.hold, 200)})
     on conflict (source_id) do nothing returning id`) as { id: number }[];
 
   const id = rows[0]?.id;
   if (id && b.notify === true) {
-    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why });
+    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold: str(b.hold, 200) });
     await sql`update sig_pings set notified = true where id = ${id}`;
   }
   return Response.json({ id: id ?? null, duplicate: !id });
