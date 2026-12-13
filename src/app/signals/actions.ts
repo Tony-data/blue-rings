@@ -72,6 +72,17 @@ export async function linkTelegramAction(prev: FormState): Promise<FormState> {
   return { error: null, secret: `https://t.me/${username}?start=${code}`, tries: prev.tries };
 }
 
+/** Sends a test message to the signed-in person's own Telegram chat only. Nothing is stored or shown to anyone else. */
+export async function testPingAction(prev: FormState): Promise<FormState> {
+  const user = await requireUser();
+  const sql = await db();
+  const rows = (await sql`select telegram_chat_id from sig_users where id = ${user.id}`) as { telegram_chat_id: string | null }[];
+  const chat = rows[0]?.telegram_chat_id;
+  if (!chat) return { error: "Link Telegram first.", tries: prev.tries + 1 };
+  const r = await telegram("sendMessage", { chat_id: chat, text: "Test ping from Blue Rings Signals. Pings will arrive here." });
+  return r.ok ? { error: null, message: "Sent. Check Telegram.", tries: prev.tries } : { error: `Telegram said: ${r.description ?? "no"}`, tries: prev.tries + 1 };
+}
+
 export async function unlinkTelegramAction() {
   const user = await requireUser();
   const sql = await db();

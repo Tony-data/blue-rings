@@ -19,7 +19,6 @@ export default function SignalsLayout({ children }: { children: React.ReactNode 
           </Link>
           <LiveStatus />
           <nav aria-label="Signals" className="ml-auto flex items-center gap-5 text-sm">
-            <Link href="/signals#moves" className="hidden sm:inline hover:text-blue">Moves</Link>
             <Link href="/signals#pings" className="hidden sm:inline hover:text-blue">Pings</Link>
             <Link href="/signals#queue" className="hidden sm:inline hover:text-blue">Queue</Link>
             <Link href="/signals/wallets" className="hover:text-blue">Wallets</Link>

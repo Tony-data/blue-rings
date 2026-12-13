@@ -40,11 +40,10 @@ export function Board({ pings, name, phone }: { pings: Ping[]; name: string; pho
     return () => clearInterval(id);
   }, [router]);
 
-  const moves = pings.filter((p) => p.kind === "move");
-  const trades = pings.filter((p) => p.kind !== "move");
+  const trades = pings.filter((p) => p.kind !== "move"); // fast moves are off; older ones stay hidden
   const shown = trades.filter((p) => matches(p, tab));
   const queue = pings.filter((p) => p.status === "approved");
-  const waiting = pings.filter((p) => p.status === null && p.grade !== "thin").length;
+  const waiting = trades.filter((p) => p.status === null && p.grade !== "thin").length;
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
@@ -53,7 +52,7 @@ export function Board({ pings, name, phone }: { pings: Ping[]; name: string; pho
           <p className="eyebrow text-blue">Signed in as {name}</p>
           <h1 className="display mt-3 text-[clamp(2.75rem,6vw,5rem)] leading-none">Signals</h1>
           <p className="display mt-4 max-w-xl text-xl text-blue">
-            Fast moves on every market and trades from watched wallets. Your approvals are yours alone.
+            Trades from watched wallets. Your approvals are yours alone.
           </p>
           {!phone && (
             <p className="mt-4 text-sm text-muted">
@@ -67,15 +66,7 @@ export function Board({ pings, name, phone }: { pings: Ping[]; name: string; pho
         </div>
       </section>
 
-      <Section id="moves" index="01" eyebrow="Every market" title="Fast moves">
-        {moves.length === 0 ? (
-          <Empty>No fast moves yet. Any outcome that rises 7¢ in 10 minutes shows up here.</Empty>
-        ) : (
-          moves.slice(0, 50).map((p) => <Row key={p.id} p={p} />)
-        )}
-      </Section>
-
-      <Section id="pings" index="02" eyebrow="Watched wallets" title="Pings">
+      <Section id="pings" index="01" eyebrow="Watched wallets" title="Pings">
         <div role="tablist" className="mb-4 flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
@@ -87,7 +78,7 @@ export function Board({ pings, name, phone }: { pings: Ping[]; name: string; pho
         {shown.length === 0 ? <Empty>Nothing here.</Empty> : shown.map((p) => <Row key={p.id} p={p} />)}
       </Section>
 
-      <Section id="queue" index="03" eyebrow="Approved by you" title="Your queue">
+      <Section id="queue" index="02" eyebrow="Approved by you" title="Your queue">
         <div className="bg-blue p-6 text-white sm:p-8">
           {queue.length === 0 ? (
             <p className="text-white/80">Nothing approved yet. Approve a ping here or on Telegram and your helper opens it on your computer.</p>
