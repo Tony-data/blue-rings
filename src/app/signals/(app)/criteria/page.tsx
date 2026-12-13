@@ -1,0 +1,102 @@
+import { Suspense } from "react";
+import { requireUser } from "@/lib/signals/auth";
+
+/**
+ * What makes a ping, in one place. Hand-kept: when a rule changes in the Polymarket-Tools repo (alerts/rules.py,
+ * alerts/watch.py, alerts/grade.py), update docs/PING-RULES.md there and this page.
+ */
+type Row = [rule: string, setting?: string];
+
+const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] = [
+  {
+    index: "01 / Who",
+    title: "Wallets",
+    rows: [
+      ["Only the tracked wallets ping (see Wallets). Nothing pings for anyone else.", "data/watchlist.json"],
+      ["Each wallet is checked every 15 seconds.", "rules.py · poll_seconds = 15"],
+    ],
+  },
+  {
+    index: "02 / When",
+    title: "A ping fires",
+    rows: [
+      ["A wallet's buys of the same outcome within 30 minutes are added up as one buy.", "rules.py · add_up_minutes = 30"],
+      ["It pings when that total reaches $500 for prices between 10¢ and 50¢ …", "rules.py · min_usd_cheap = 500, cheap_lo = 0.10, cheap_hi = 0.50"],
+      ["… or $1,000 at any other price, and again each time another full line is added.", "rules.py · min_usd = 1000"],
+      ["A sell of $1,000 or more pings as an Exit.", "rules.py · sells = True, min_usd"],
+      ["\"N wallets agree\": 2+ tracked wallets buy the same outcome within 24 hours, each with $250 or more.", "rules.py · cluster_wallets = 2, cluster_hours = 24, cluster_min_usd = 250"],
+    ],
+  },
+  {
+    index: "03 / Approve",
+    title: "Which pings you can act on",
+    note: "Held pings show on the board but have no Approve button and don't buzz phones.",
+    rows: [
+      ["Only a wallet's first buy ping in each market (outcome) can be approved.", "watch.py · held()"],
+      ["Held: Adding to position, the same wallet buying more of an outcome it already pinged.", "watch.py · held()"],
+      ["Held: Longshot, a buy at 10¢ or less.", "rules.py · longshot = 0.10"],
+      ["\"N wallets agree\" pings buzz phones but can't be approved: same bet as the earlier pings.", "watch.py · CLUSTER_HOLD"],
+      ["Being added: crypto and sports markets held.", "Approved 14 Dec, not live yet"],
+      ["Being added: markets that end more than 30 days after the trade held.", "Approved 14 Dec, not live yet"],
+    ],
+  },
+  {
+    index: "04 / Verdict",
+    title: "Looks good, Mixed, Looks bad",
+    note: "Points add up: +2 or more is Looks good, −2 or less Looks bad, anything between Mixed. A sell is an Exit. The verdict only labels a ping; it never stops one.",
+    rows: [
+      ["Wallet's record (z-score on finished bets): z ≥ 2 +2, z ≥ 1 +1, z ≤ −0.5 −1", "grade.py"],
+      ["Price: 93¢ or more −2 (little upside); 10¢ or less −1 (longshot)", "grade.py"],
+      ["Size for them: 5%+ of their bankroll +1; under 0.5% −1", "grade.py"],
+      ["Price since they bought: up 5¢+ −1; down 5¢+ +1", "grade.py"],
+      ["2+ tracked wallets on the same outcome within 24 hours +2", "grade.py"],
+      ["$1,000 can't be bought within 5¢ of the market price −1", "grade.py"],
+      ["Good / bad thresholds", "grade.py · GOOD = 2, BAD = −2"],
+    ],
+  },
+  {
+    index: "05 / After",
+    title: "Approving",
+    rows: [
+      ["Approve or Skip on Telegram or here. Each person decides only for themselves.", ""],
+      ["Approve puts it in your queue; your own computer's helper opens the market on Polymarket. Nothing places trades.", ""],
+    ],
+  },
+];
+
+export default function CriteriaPage() {
+  return (
+    <Suspense fallback={<p className="mx-auto max-w-3xl px-5 py-24 text-muted sm:px-8">Loading…</p>}>
+      <Criteria />
+    </Suspense>
+  );
+}
+
+async function Criteria() {
+  await requireUser();
+  return (
+    <div className="mx-auto max-w-3xl px-5 pb-24 sm:px-8">
+      <h1 className="display pt-12 text-[clamp(2.5rem,5vw,4rem)] leading-none">Ping criteria</h1>
+      <p className="mt-4 pb-10 text-ink-2">
+        Every rule that decides a ping, and the setting that controls it in the Polymarket-Tools repo
+        (<code>alerts/</code>). To change one: edit the setting, update <code>docs/PING-RULES.md</code> and this page,
+        then restart the watcher.
+      </p>
+      {SECTIONS.map((s) => (
+        <section key={s.index} className="border-t border-line py-8">
+          <p className="eyebrow text-blue">{s.index}</p>
+          <h2 className="display mt-2 text-3xl leading-none">{s.title}</h2>
+          {s.note && <p className="mt-4 text-ink-2">{s.note}</p>}
+          <ul className="mt-4 divide-y divide-line">
+            {s.rows.map(([rule, setting]) => (
+              <li key={rule} className="grid gap-1 py-3 sm:grid-cols-[1fr_15rem] sm:gap-6">
+                <span>{rule}</span>
+                {setting && <code className="text-sm text-muted">{setting}</code>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

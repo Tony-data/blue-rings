@@ -23,6 +23,7 @@ export default function SignalsLayout({ children }: { children: React.ReactNode 
             <Link href="/signals#queue" className="hidden sm:inline hover:text-blue">Queue</Link>
             <Link href="/signals/results" className="hover:text-blue">Results</Link>
             <Link href="/signals/wallets" className="hover:text-blue">Wallets</Link>
+            <Link href="/signals/criteria" className="hover:text-blue">Criteria</Link>
             <Link href="/signals/settings" className="hover:text-blue">Settings</Link>
             <form action={logoutAction}>
               <button className="text-muted hover:text-ink">Sign out</button>
