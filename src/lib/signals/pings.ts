@@ -7,6 +7,7 @@ export type Status = "approved" | "skipped";
 export type Ping = {
   id: number;
   tradeTs: number;
+  received: number; // when the website got it (seconds)
   kind: "trade" | "cluster" | "move";
   headline: string;
   body: string;
@@ -39,6 +40,7 @@ function toPing(r: Row): Ping {
   return {
     id: r.id as number,
     tradeTs: Number(r.trade_ts),
+    received: r.received ? new Date(r.received as string).getTime() / 1000 : 0,
     kind: r.kind as Ping["kind"],
     headline: r.headline as string,
     body: r.body as string,

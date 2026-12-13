@@ -1,0 +1,100 @@
+/**
+ * The paper portfolio: every ping we'd have been allowed to approve under today's rules (a wallet's first buy per
+ * outcome, over 10¢), as $1,000 bought at the ping price +2¢ (1¢ cost, 1¢ for acting a minute late), held to the end.
+ * Same method as the research holdout (D:\pmt-research\backtest\SWEEP.md), but forward-only: real pings, no hindsight.
+ */
+import type { Ping } from "./pings";
+import type { Live } from "./prices";
+
+export const SIZE = 1000;
+const HAIRCUT = 0.02;
+const LONGSHOT = 0.1;
+
+export type Position = {
+  p: Ping; entry: number; exit: number; pnl: number; closed: boolean; closedAt: number | null; wallet: string; band: string;
+};
+
+export function band(price: number) {
+  return price <= 0.1 ? "≤10¢" : price <= 0.5 ? "10–50¢" : price <= 0.85 ? "50–85¢" : price <= 0.93 ? "85–93¢" : "93¢+";
+}
+
+/** The pings the paper portfolio takes, oldest first. */
+export function paperPings(pings: Ping[]): Ping[] {
+  const seen = new Set<string>();
+  const out: Ping[] = [];
+  for (const p of [...pings].sort((a, b) => a.tradeTs - b.tradeTs || a.id - b.id)) {
+    if (p.kind !== "trade" || p.side !== "BUY" || !p.tokenId || p.price === null) continue;
+    const k = `${p.wallets}|${p.tokenId}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (p.price > LONGSHOT && p.price + HAIRCUT < 0.99) out.push(p);
+  }
+  return out;
+}
+
+export function positions(pings: Ping[], live: Record<string, Live>): Position[] {
+  return pings.flatMap((p) => {
+    const l = live[p.tokenId!];
+    if (!l) return [];
+    const entry = p.price! + HAIRCUT;
+    return [{ p, entry, exit: l.price, pnl: SIZE * (l.price / entry - 1), closed: l.closed, closedAt: l.closedAt,
+      wallet: p.wallets ?? "?", band: band(p.price!) }];
+  });
+}
+
+/**
+ * Realized P&L over time (each bet counted when its market closes), then a last point with open bets at today's price.
+ * Drawdown is the deepest fall from a high on that line; peak capital is the most money tied up at once.
+ */
+export function curve(pos: Position[], nowS: number) {
+  const closed = pos.filter((x) => x.closed).sort((a, b) => (a.closedAt ?? a.p.tradeTs) - (b.closedAt ?? b.p.tradeTs));
+  const pts: { t: number; v: number }[] = [{ t: Math.min(...pos.map((x) => x.p.tradeTs), nowS), v: 0 }];
+  let v = 0;
+  for (const x of closed) pts.push({ t: Math.max(x.closedAt ?? x.p.tradeTs, x.p.tradeTs), v: (v += x.pnl) });
+  const open = pos.filter((x) => !x.closed);
+  pts.push({ t: nowS, v: v + open.reduce((s, x) => s + x.pnl, 0) });
+  let high = 0, dd = 0, ddAt = pts[0].t;
+  for (const pt of pts) {
+    high = Math.max(high, pt.v);
+    if (pt.v - high < dd) [dd, ddAt] = [pt.v - high, pt.t];
+  }
+  const ev = pos.flatMap((x) => [[x.p.tradeTs, 1], [x.closed ? (x.closedAt ?? nowS) : nowS + 1, -1]] as [number, number][]);
+  let live = 0, peak = 0;
+  for (const [, d] of ev.sort((a, b) => a[0] - b[0] || a[1] - b[1])) peak = Math.max(peak, (live += d));
+  return { pts, drawdown: dd, drawdownAt: ddAt, peakCapital: peak * SIZE, openCapital: open.length * SIZE };
+}
+
+export type Group = { key: string; n: number; resolved: number; wins: number; pnl: number; open: number };
+
+export function groupBy(pos: Position[], key: (x: Position) => string): Group[] {
+  const m = new Map<string, Group>();
+  for (const x of pos) {
+    const g = m.get(key(x)) ?? { key: key(x), n: 0, resolved: 0, wins: 0, pnl: 0, open: 0 };
+    g.n++;
+    g.pnl += x.pnl;
+    if (x.closed) {
+      g.resolved++;
+      if (x.pnl > 0) g.wins++;
+    } else g.open++;
+    m.set(g.key, g);
+  }
+  return [...m.values()].sort((a, b) => b.pnl - a.pnl);
+}
+
+export function quantile(xs: number[], q: number) {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null;
+}
+
+// a self-check of the paper rules and the drawdown maths: run with `npx tsx src/lib/signals/results.ts`
+if (typeof process !== "undefined" && process.argv[1]?.endsWith("results.ts")) {
+  const mk = (id: number, w: string, tok: string, price: number, ts: number) =>
+    ({ id, kind: "trade", side: "BUY", wallets: w, tokenId: tok, price, tradeTs: ts }) as Ping;
+  const taken = paperPings([mk(1, "a", "x", 0.3, 1), mk(2, "a", "x", 0.4, 2), mk(3, "b", "x", 0.3, 3), mk(4, "a", "y", 0.05, 4)]);
+  console.assert(taken.map((p) => p.id).join() === "1,3", "first per wallet+outcome, no longshots");
+  const L = (price: number, closed: boolean, closedAt: number | null): Live => ({ price, closed, closedAt, end: null, liquidity: null });
+  const pos = positions([mk(1, "a", "x", 0.48, 1), mk(2, "a", "y", 0.48, 2)], { x: L(1, true, 10), y: L(0, true, 20) });
+  const c = curve(pos, 30);
+  console.assert(c.pts.map((p) => p.v).join() === "0,1000,0,0" && c.drawdown === -1000 && c.peakCapital === 2000, JSON.stringify(c));
+  console.log("results self-check done");
+}
