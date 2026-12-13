@@ -107,6 +107,17 @@ async function createTables(sql: ReturnType<typeof client>) {
       code text not null,
       expires timestamptz not null,
       payload text)`,
+    sql`create table if not exists sig_wallets (
+      id serial primary key,
+      query text not null,
+      wallet text unique,
+      label text,
+      state text not null check (state in ('pending', 'active', 'failed')),
+      error text,
+      profile jsonb,
+      added_by text,
+      added timestamptz not null default now(),
+      updated timestamptz not null default now())`,
     sql`create table if not exists sig_invites (
       token_hash text primary key,
       email text not null,
