@@ -54,7 +54,7 @@ async function Results() {
         <Equity pts={c.pts} />
         <p className="mt-2 text-xs text-muted">
           Settled bets count on the day their market closed; the last point adds open bets at today&apos;s price. Held
-          pings (repeat adds, 10¢ or less) aren&apos;t taken.
+          pings (repeat adds, 10¢ or less, crypto/sports, ending 30+ days out) aren&apos;t taken.
         </p>
       </Section>
 
@@ -158,7 +158,7 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
   if (!by.size) return null;
   return (
     <>
-      <h3 className="eyebrow mt-10 mb-2 text-muted">How fast the edge fades (last 7 days, average per $1,000 bet, worth now)</h3>
+      <h3 className="eyebrow mt-10 mb-2 text-muted">How fast the edge fades (average per $1,000 bet, worth now)</h3>
       <table className="w-full text-sm tabular">
         <thead className="eyebrow text-left text-muted">
           <tr className="border-b border-line">
