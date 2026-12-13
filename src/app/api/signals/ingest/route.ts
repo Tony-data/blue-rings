@@ -29,6 +29,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "bad json" }, { status: 400 });
   }
   const sourceId = num(b.source_id);
+  if (b.remove === true && sourceId !== null) {
+    // the watcher withdrawing a ping it sent (e.g. a category that's now filtered out)
+    const sql = await db();
+    const gone = await sql`delete from sig_pings where source_id = ${sourceId} returning id`;
+    return Response.json({ removed: gone.length });
+  }
   const tradeTs = num(b.trade_ts);
   const kind = str(b.kind, 20);
   const headline = str(b.headline, 500);
