@@ -49,7 +49,8 @@ export async function login(prev: LoginState, formData: FormData): Promise<Login
     path: "/",
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   });
-  redirect("/");
+  const next = String(formData.get("next") ?? "");
+  redirect(/^\/(?!\/)[\w\-/]*$/.test(next) ? next : "/");
 }
 
 export async function logout() {

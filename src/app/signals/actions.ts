@@ -1,11 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser, signIn, signOut, startSession } from "@/lib/signals/auth";
 import { hashPassword, newToken, sha256, verifyPassword } from "@/lib/signals/crypto";
-import { db } from "@/lib/signals/db";
+import { db, setSetting } from "@/lib/signals/db";
+import { AUTH_COOKIE, isValidSession } from "@/lib/auth-token";
 import { createKey, revokeKey } from "@/lib/signals/keys";
 import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
 import { decide, type Status } from "@/lib/signals/pings";
@@ -58,7 +59,7 @@ export async function changePasswordAction(prev: FormState, form: FormData): Pro
 
 export async function linkTelegramAction(prev: FormState): Promise<FormState> {
   const user = await requireUser();
-  if (!telegramConfigured()) return { error: "The bot isn't set up yet (TELEGRAM_BOT_TOKEN).", tries: prev.tries + 1 };
+  if (!(await telegramConfigured())) return { error: "The bot isn't set up yet.", tries: prev.tries + 1 };
   const me = await telegram("getMe", {});
   const username = (me as unknown as { result?: { username?: string } }).result?.username;
   if (!username) return { error: "Couldn't reach the Telegram bot.", tries: prev.tries + 1 };
@@ -102,18 +103,108 @@ export async function revokeKeyAction(id: string) {
   refresh();
 }
 
-export async function connectBotAction(prev: FormState): Promise<FormState> {
+/** Owner: save the Telegram bot token (from @BotFather) and point the bot at this site. Empty turns it off. */
+export async function saveBotAction(prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   if (!user.isAdmin) return { error: "Only the owner can do this.", tries: prev.tries + 1 };
-  if (!telegramConfigured()) return { error: "Add TELEGRAM_BOT_TOKEN in Vercel first.", tries: prev.tries + 1 };
+  const token = String(form.get("token") ?? "").trim();
+  if (!token) {
+    await setSetting("telegram_bot_token", null);
+    refresh();
+    return { error: null, message: "Bot removed.", tries: prev.tries };
+  }
+  if (!/^\d{5,15}:[A-Za-z0-9_-]{30,60}$/.test(token)) {
+    return { error: "That doesn't look like a bot token. It looks like 123456789:ABC… (from @BotFather).", tries: prev.tries + 1 };
+  }
+  const me = (await telegram("getMe", {}, token)) as unknown as { ok: boolean; result?: { username?: string } };
+  if (!me.ok) return { error: "Telegram didn't accept that token.", tries: prev.tries + 1 };
+  await setSetting("telegram_bot_token", token);
   const host = (await headers()).get("host");
   const r = await telegram("setWebhook", {
     url: `https://${host}/api/telegram`,
-    secret_token: webhookSecret(),
+    secret_token: await webhookSecret(),
     allowed_updates: ["message", "callback_query"],
     drop_pending_updates: true,
   });
+  refresh();
   return r.ok
-    ? { error: null, message: `Bot connected to https://${host}/api/telegram`, tries: prev.tries }
-    : { error: `Telegram said: ${r.description}`, tries: prev.tries + 1 };
+    ? { error: null, message: `Connected @${me.result?.username}. Now press “Make my link” above.`, tries: prev.tries }
+    : { error: `Saved, but Telegram said: ${r.description}`, tries: prev.tries + 1 };
+}
+
+/** Owner: the Pushover application token (pushover.net → Create an Application). Empty turns it off. */
+export async function savePushoverAppAction(prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "Only the owner can do this.", tries: prev.tries + 1 };
+  const token = String(form.get("token") ?? "").trim();
+  if (token && !/^[A-Za-z0-9]{30}$/.test(token)) return { error: "A Pushover app token is 30 letters and numbers.", tries: prev.tries + 1 };
+  await setSetting("pushover_token", token || null);
+  refresh();
+  return { error: null, message: token ? "Saved." : "Pushover turned off.", tries: prev.tries };
+}
+
+/** Owner: one code that connects this Mac (watcher + approve helper). Paste it into the Mac dashboard. */
+export async function macCodeAction(prev: FormState): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "Only the owner can do this.", tries: prev.tries + 1 };
+  const host = (await headers()).get("host");
+  const watcher = await createKey(user.id, "watcher", "Mac watcher");
+  const helper = await createKey(user.id, "helper", "Mac helper");
+  refresh();
+  return { error: null, secret: `BLUERINGS https://${host} ${watcher} ${helper}`, tries: prev.tries };
+}
+
+/** Owner: an invite link for another person (valid 7 days, works once). They choose their own password. */
+export async function inviteAction(prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "Only the owner can invite people.", tries: prev.tries + 1 };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const name = String(form.get("name") ?? "").trim().slice(0, 60);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !name) return { error: "Add their name and email.", tries: prev.tries + 1 };
+  const sql = await db();
+  if ((await sql`select 1 from sig_users where email = ${email}`).length) return { error: "That email already has an account.", tries: prev.tries + 1 };
+  const token = newToken("inv");
+  await sql`delete from sig_invites where email = ${email} or expires < now()`;
+  await sql`insert into sig_invites values (${sha256(token)}, ${email}, ${name}, now() + interval '7 days')`;
+  const host = (await headers()).get("host");
+  return { error: null, secret: `https://${host}/signals/invite?t=${token}`, tries: prev.tries };
+}
+
+async function createAccount(email: string, name: string, password: string, isAdmin: boolean) {
+  const sql = await db();
+  const [row] = (await sql`insert into sig_users (email, name, pw_hash, is_admin)
+    values (${email}, ${name}, ${await hashPassword(password)}, ${isAdmin}) returning id`) as { id: number }[];
+  await startSession(row.id);
+}
+
+/** First account (the owner). Only while there are no accounts, and only for someone who knows the site password. */
+export async function setupAction(prev: FormState, form: FormData): Promise<FormState> {
+  const sitePassword = process.env.SITE_PASSWORD;
+  const cookie = (await cookies()).get(AUTH_COOKIE)?.value;
+  if (!sitePassword || !cookie || !(await isValidSession(cookie, sitePassword))) {
+    return { error: "Sign in to the site with its password first.", tries: prev.tries + 1 };
+  }
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const name = String(form.get("name") ?? "").trim().slice(0, 60);
+  const password = String(form.get("password") ?? "");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !name) return { error: "Add your name and email.", tries: prev.tries + 1 };
+  if (password.length < 12) return { error: "Use a password of at least 12 characters.", tries: prev.tries + 1 };
+  const sql = await db();
+  const [{ n }] = (await sql`select count(*)::int as n from sig_users`) as { n: number }[];
+  if (n > 0) return { error: "Setup is already done. Sign in instead.", tries: prev.tries + 1 };
+  await createAccount(email, name, password, true);
+  redirect("/signals/settings");
+}
+
+/** Someone accepting an invite: sets their own password. */
+export async function acceptInviteAction(prev: FormState, form: FormData): Promise<FormState> {
+  const token = String(form.get("t") ?? "");
+  const password = String(form.get("password") ?? "");
+  if (password.length < 12) return { error: "Use a password of at least 12 characters.", tries: prev.tries + 1 };
+  const sql = await db();
+  const rows = (await sql`delete from sig_invites where token_hash = ${sha256(token)} and expires > now()
+                          returning email, name`) as { email: string; name: string }[];
+  if (!rows[0]) return { error: "This invite has expired or was already used. Ask for a new one.", tries: prev.tries + 1 };
+  await createAccount(rows[0].email, rows[0].name, password, false);
+  redirect("/signals/settings");
 }

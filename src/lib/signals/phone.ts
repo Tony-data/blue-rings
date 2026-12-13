@@ -4,7 +4,7 @@
  * fast moves at emergency priority, which rings through Do Not Disturb until acknowledged.
  */
 import { createHmac } from "node:crypto";
-import { db } from "./db";
+import { db, getSetting } from "./db";
 import type { Ping, Reason } from "./pings";
 
 const LABEL: Record<string, string> = {
@@ -16,17 +16,26 @@ const LABEL: Record<string, string> = {
   thin: "Too thin",
 };
 
-export function telegramConfigured() {
-  return !!process.env.TELEGRAM_BOT_TOKEN;
+/** The bot token: TELEGRAM_BOT_TOKEN in Vercel, or the one saved on the Settings page. */
+export async function botToken(): Promise<string | null> {
+  return process.env.TELEGRAM_BOT_TOKEN || (await getSetting("telegram_bot_token"));
+}
+
+export async function pushoverToken(): Promise<string | null> {
+  return process.env.PUSHOVER_TOKEN || (await getSetting("pushover_token"));
+}
+
+export async function telegramConfigured() {
+  return !!(await botToken());
 }
 
 /** Telegram sends this with every webhook call; derived from the bot token so there's one less secret to keep. */
-export function webhookSecret(): string {
-  return createHmac("sha256", process.env.TELEGRAM_BOT_TOKEN ?? "").update("blue-rings:webhook").digest("hex");
+export async function webhookSecret(): Promise<string> {
+  return createHmac("sha256", (await botToken()) ?? "").update("blue-rings:webhook").digest("hex");
 }
 
-export async function telegram(method: string, body: Record<string, unknown>) {
-  const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
+export async function telegram(method: string, body: Record<string, unknown>, token?: string) {
+  const res = await fetch(`https://api.telegram.org/bot${token ?? (await botToken())}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -59,9 +68,10 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
     telegram_chat_id: string | null;
     pushover_user: string | null;
   }[];
+  const [tg, po] = await Promise.all([telegramConfigured(), pushoverToken()]);
   await Promise.all(
     users.map(async (u) => {
-      if (u.telegram_chat_id && telegramConfigured()) {
+      if (u.telegram_chat_id && tg) {
         try {
           const r = await telegram("sendMessage", {
             chat_id: u.telegram_chat_id,
@@ -77,12 +87,12 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
           console.error("telegram send failed", err);
         }
       }
-      if (u.pushover_user && p.kind === "move" && process.env.PUSHOVER_TOKEN) {
+      if (u.pushover_user && p.kind === "move" && po) {
         try {
           await fetch("https://api.pushover.net/1/messages.json", {
             method: "POST",
             body: new URLSearchParams({
-              token: process.env.PUSHOVER_TOKEN,
+              token: po,
               user: u.pushover_user,
               title: p.headline.slice(0, 250),
               message: p.body.slice(0, 1000),
@@ -104,7 +114,7 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
 
 /** After a decision (from anywhere), update that person's Telegram message so it can't be tapped again. */
 export async function markMessageDecided(pingId: number, userId: number, status: string, who: string) {
-  if (!telegramConfigured()) return;
+  if (!(await telegramConfigured())) return;
   const sql = await db();
   const rows = (await sql`
     select m.chat_id, m.message_id, p.grade, p.headline, p.body, p.url, p.reasons

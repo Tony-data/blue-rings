@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/signals" || pathname.startsWith("/signals/")) {
-    if (pathname === "/signals/login" || request.cookies.has(SIGNALS_COOKIE)) return NextResponse.next();
+    const open = ["/signals/login", "/signals/setup", "/signals/invite"]; // check their own rules
+    if (open.includes(pathname) || request.cookies.has(SIGNALS_COOKIE)) return NextResponse.next();
     return redirectTo(request, "/signals/login");
   }
 

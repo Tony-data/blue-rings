@@ -13,14 +13,15 @@ type Update = {
   callback_query?: { id: string; from: { id: number }; data?: string };
 };
 
-function signed(request: Request) {
+async function signed(request: Request) {
+  if (!(await telegramConfigured())) return false;
   const got = Buffer.from(request.headers.get("x-telegram-bot-api-secret-token") ?? "");
-  const want = Buffer.from(webhookSecret());
-  return telegramConfigured() && got.length === want.length && timingSafeEqual(got, want);
+  const want = Buffer.from(await webhookSecret());
+  return got.length === want.length && timingSafeEqual(got, want);
 }
 
 export async function POST(request: Request) {
-  if (!signed(request)) return new Response("forbidden", { status: 403 });
+  if (!(await signed(request))) return new Response("forbidden", { status: 403 });
   const u = (await request.json().catch(() => ({}))) as Update;
   const sql = await db();
 

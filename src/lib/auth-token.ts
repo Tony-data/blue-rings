@@ -1,9 +1,10 @@
 /**
  * Password gate for keeping the site private.
- * The session cookie is "<expiry>.<signature>": an HMAC over the expiry, keyed by SITE_PASSWORD plus SESSION_SECRET.
+ * The session cookie is "<expiry>.<signature>": an HMAC over the expiry, keyed by SITE_PASSWORD plus a server-only
+ * secret (SESSION_SECRET, or else the database connection string, which never leaves the server).
  * - It stops working on its own after SESSION_DAYS (the browser can't extend it).
- * - Changing SITE_PASSWORD or SESSION_SECRET signs everyone out.
- * - With SESSION_SECRET set, a stolen cookie can't be used to guess the password offline.
+ * - Changing SITE_PASSWORD (or that secret) signs everyone out.
+ * - A stolen cookie can't be used to guess the password offline.
  */
 
 export const AUTH_COOKIE = "br_session";
@@ -13,7 +14,7 @@ async function sign(password: string, message: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
-    enc.encode(`${password}\u0000${process.env.SESSION_SECRET ?? ""}`),
+    enc.encode(`${password}\u0000${process.env.SESSION_SECRET ?? process.env.DATABASE_URL ?? ""}`),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],

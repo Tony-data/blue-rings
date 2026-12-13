@@ -98,5 +98,26 @@ async function createTables(sql: ReturnType<typeof client>) {
       chat_id bigint not null,
       message_id bigint not null,
       primary key (ping_id, user_id))`,
+    sql`create table if not exists sig_settings (
+      key text primary key,
+      value text not null)`,
+    sql`create table if not exists sig_invites (
+      token_hash text primary key,
+      email text not null,
+      name text not null,
+      expires timestamptz not null)`,
   ]);
+}
+
+/** Owner settings kept in the database (bot tokens), so they can be set from the Settings page. */
+export async function getSetting(key: string): Promise<string | null> {
+  const sql = await db();
+  const rows = (await sql`select value from sig_settings where key = ${key}`) as { value: string }[];
+  return rows[0]?.value ?? null;
+}
+
+export async function setSetting(key: string, value: string | null) {
+  const sql = await db();
+  if (value === null) await sql`delete from sig_settings where key = ${key}`;
+  else await sql`insert into sig_settings values (${key}, ${value}) on conflict (key) do update set value = excluded.value`;
 }
