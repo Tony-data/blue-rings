@@ -211,3 +211,19 @@ export async function acceptInviteAction(prev: FormState, form: FormData): Promi
   await createAccount(rows[0].email, rows[0].name, password, false);
   redirect("/signals/settings");
 }
+
+/** Approves a pairing request: makes this person's helper key (and, for the owner, the watcher key) for that computer. */
+export async function approvePairAction(id: string, prev: FormState): Promise<FormState> {
+  const user = await requireUser();
+  const sql = await db();
+  const rows = (await sql`select 1 from sig_pairs where id = ${id} and expires > now() and payload is null`) as unknown[];
+  if (!rows.length) return { error: "This request has expired. Press Connect on the computer again.", tries: prev.tries + 1 };
+  const host = (await headers()).get("host");
+  const payload = {
+    url: `https://${host}`,
+    helper: await createKey(user.id, "helper", "Paired computer"),
+    watcher: user.isAdmin ? await createKey(user.id, "watcher", "Paired Mac watcher") : null,
+  };
+  await sql`update sig_pairs set payload = ${JSON.stringify(payload)} where id = ${id} and payload is null`;
+  return { error: null, message: "Approved. The computer is connecting now; you can close this page.", tries: prev.tries };
+}
