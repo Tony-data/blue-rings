@@ -27,6 +27,7 @@ export type Ping = {
   fillOk: boolean | null;
   fillText: string | null;
   tokenId: string | null;
+  hold: string | null; // why it can't be approved; null = approvable
   status: Status | null; // this person's decision
   decidedVia: string | null;
   done: boolean; // this person's helper has run it
@@ -58,6 +59,7 @@ function toPing(r: Row): Ping {
     fillOk: r.fill_ok as boolean | null,
     fillText: r.fill_text as string | null,
     tokenId: r.token_id as string | null,
+    hold: (r.hold as string | null) ?? null,
     status: (r.status as Status | null) ?? null,
     decidedVia: (r.via as string | null) ?? null,
     done: !!r.done,

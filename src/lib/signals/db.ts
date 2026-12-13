@@ -80,6 +80,8 @@ async function createTables(sql: ReturnType<typeof client>) {
       fill_text text,
       notified boolean not null default false)`,
     sql`create index if not exists sig_pings_trade_ts on sig_pings (trade_ts desc)`,
+    // why a ping can't be approved (a repeat add, a longshot, an agreement note); null = approvable
+    sql`alter table sig_pings add column if not exists hold text`,
     sql`create table if not exists sig_decisions (
       ping_id int not null references sig_pings(id) on delete cascade,
       user_id int not null references sig_users(id) on delete cascade,

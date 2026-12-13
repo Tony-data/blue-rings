@@ -35,7 +35,7 @@ function money(x: number) {
 }
 
 function matches(p: Seen, tab: Tab) {
-  const open = p.status === null && p.grade !== "thin";
+  const open = p.status === null && p.grade !== "thin" && !p.hold;
   if (tab === "Waiting") return open && !p.late;
   if (tab === "Missed") return open && !!p.late && p.side === "BUY"; // too late now: what it would have made
 
@@ -134,7 +134,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 function Row({ p }: { p: Seen }) {
   const v = VERDICT[p.grade ?? ""] ?? VERDICT.neutral;
   const thin = p.grade === "thin";
-  const grey = thin || !!p.late;
+  const grey = thin || !!p.late || !!p.hold;
   const [title, ...rest] = p.body.split("\n");
   return (
     <article className={`grid gap-3 border-b border-line py-5 md:grid-cols-[8rem_1fr_auto] ${grey ? "opacity-60" : ""}`}>
@@ -143,7 +143,8 @@ function Row({ p }: { p: Seen }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className={`eyebrow rounded-full px-2.5 py-1 ${v.cls}`}>{v.label}</span>
           {p.status && <span className="eyebrow text-muted">{p.status} · {p.decidedVia}</span>}
-          {p.late && !thin && <span className="eyebrow text-muted">{p.late}</span>}
+          {p.hold && <span className="eyebrow text-muted">{p.hold}</span>}
+          {p.late && !thin && !p.hold && <span className="eyebrow text-muted">{p.late}</span>}
         </div>
         <a href={p.url} target="_blank" rel="noreferrer" className="display mt-2 block text-2xl leading-tight hover:text-blue">{p.headline}</a>
         <p className="mt-1 text-ink-2">{title}</p>

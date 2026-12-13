@@ -61,7 +61,7 @@ export function buttons(pingId: number) {
 }
 
 /** Sends a new ping to everyone who linked a phone. Failures are logged, never thrown: the ping is stored either way. */
-export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons">) {
+export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons" | "hold">) {
   const sql = await db();
   const users = (await sql`select id, telegram_chat_id, pushover_user from sig_users`) as {
     id: number;
@@ -75,8 +75,8 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
         try {
           const r = await telegram("sendMessage", {
             chat_id: u.telegram_chat_id,
-            text: messageText(p, p.reasons).slice(0, 4000),
-            reply_markup: buttons(p.id),
+            text: (messageText(p, p.reasons) + (p.hold ? `\n\n${p.hold}` : "")).slice(0, 4000),
+            ...(p.hold ? {} : { reply_markup: buttons(p.id) }), // held pings: information only
             link_preview_options: { is_disabled: true },
           });
           if (r.ok && r.result) {
