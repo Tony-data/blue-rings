@@ -16,7 +16,7 @@ function ago(s: number) {
 /** "Live · checked 4s ago": how long since the Mac watcher last checked the wallets, counting up every second. */
 export function LiveStatus() {
   const [beat, setBeat] = useState<{ checkedAt: number; error: string | null } | null | undefined>(undefined);
-  const [now, setNow] = useState(() => Date.now() / 1000);
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
     let stop = false;
@@ -26,6 +26,7 @@ export function LiveStatus() {
         if (!r.ok) return;
         const j = (await r.json()) as { now: number; beat: Heartbeat | null };
         if (stop) return;
+        setNow(Date.now() / 1000);
         // in this browser's clock: when the Mac last checked = now − (time since the beat arrived + its own lag)
         setBeat(j.beat ? { checkedAt: Date.now() / 1000 - (j.now - j.beat.at) - (j.beat.ago ?? 0), error: j.beat.error } : null);
       } catch {
