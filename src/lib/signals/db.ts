@@ -101,6 +101,12 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`create table if not exists sig_settings (
       key text primary key,
       value text not null)`,
+    sql`create table if not exists sig_pairs (
+      id text primary key,
+      poll_hash text not null,
+      code text not null,
+      expires timestamptz not null,
+      payload text)`,
     sql`create table if not exists sig_invites (
       token_hash text primary key,
       email text not null,
