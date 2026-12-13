@@ -1,5 +1,6 @@
 /** Pings (wallet trades and fast moves) and each person's own decision on them. */
 import { db } from "./db";
+import type { Delayed } from "./prices";
 
 export type Reason = [sign: "+" | "-" | "", text: string];
 export type Status = "approved" | "skipped";
@@ -29,6 +30,7 @@ export type Ping = {
   fillText: string | null;
   tokenId: string | null;
   hold: string | null; // why it can't be approved; null = approvable
+  saved: Delayed | null; // prices 1/5/15 min after the ping, once saved
   status: Status | null; // this person's decision
   decidedVia: string | null;
   done: boolean; // this person's helper has run it
@@ -62,6 +64,7 @@ function toPing(r: Row): Ping {
     fillText: r.fill_text as string | null,
     tokenId: r.token_id as string | null,
     hold: (r.hold as string | null) ?? null,
+    saved: (r.delayed as Delayed | null) ?? null,
     status: (r.status as Status | null) ?? null,
     decidedVia: (r.via as string | null) ?? null,
     done: !!r.done,

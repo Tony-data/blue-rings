@@ -1,8 +1,9 @@
+import { delayedPrices } from "@/lib/signals/delayed";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { getSetting } from "@/lib/signals/db";
 import { pingsFor, type Ping } from "@/lib/signals/pings";
-import { copyPnl, delayedPrices, DELAYS, livePrices, type Live } from "@/lib/signals/prices";
+import { copyPnl, DELAYS, livePrices, type Live } from "@/lib/signals/prices";
 import { curve, groupBy, paperPings, positions, quantile, SIZE, type Group } from "@/lib/signals/results";
 
 export default function ResultsPage() {
