@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
-import { assess, COPY_USD, type Live } from "@/lib/signals/prices";
+import { assess, copyPnl, COPY_USD, DELAYS, type Delayed, type Live } from "@/lib/signals/prices";
 import { decideAction } from "../actions";
 
 const REFRESH_MS = 10_000;
@@ -24,7 +24,7 @@ function when(ts: number) {
   return new Date(ts * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
-type Seen = Ping & ReturnType<typeof assess>;
+type Seen = Ping & ReturnType<typeof assess> & { now: number | null; delayed: Delayed };
 
 function cents(x: number) {
   return `${(x * 100).toFixed(1)}¢`;
@@ -46,10 +46,13 @@ function matches(p: Seen, tab: Tab) {
   return true;
 }
 
-export function Board({ pings: raw, live, nowS, name, phone }: {
-  pings: Ping[]; live: Record<string, Live>; nowS: number; name: string; phone: boolean;
+export function Board({ pings: raw, live, delayed, nowS, name, phone }: {
+  pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>; nowS: number; name: string; phone: boolean;
 }) {
-  const pings: Seen[] = raw.map((p) => ({ ...p, ...assess(p, p.tokenId ? live[p.tokenId] : undefined, nowS) }));
+  const pings: Seen[] = raw.map((p) => {
+    const l = p.tokenId ? live[p.tokenId] : undefined;
+    return { ...p, ...assess(p, l, nowS), now: l?.price ?? null, delayed: delayed[p.id] ?? {} };
+  });
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Waiting");
   useEffect(() => {
@@ -145,11 +148,6 @@ function Row({ p }: { p: Seen }) {
         <a href={p.url} target="_blank" rel="noreferrer" className="display mt-2 block text-2xl leading-tight hover:text-blue">{p.headline}</a>
         <p className="mt-1 text-ink-2">{title}</p>
         {rest.length > 0 && <p className="mt-1 text-sm whitespace-pre-line text-muted">{rest.join("\n")}</p>}
-        {p.pnl !== null && p.entry !== null && (
-          <p className={`mt-2 text-sm font-medium ${p.pnl >= 0 ? "text-blue" : "text-[#B3261E]"}`}>
-            If you&apos;d bought ${COPY_USD.toLocaleString()} at the ping ({cents(p.entry)} with costs): {money(p.pnl)} now
-          </p>
-        )}
         {p.reasons.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-sm">
             {p.reasons.map(([sign, text], i) => (
@@ -160,6 +158,7 @@ function Row({ p }: { p: Seen }) {
           </ul>
         )}
       </div>
+      <div className="flex flex-col items-start gap-4 md:items-end">
       {p.status === null && !grey && (
         <div className="flex items-start gap-2">
           <form action={decideAction.bind(null, p.id, "approved")}>
@@ -170,6 +169,38 @@ function Row({ p }: { p: Seen }) {
           </form>
         </div>
       )}
+      {p.entry !== null && p.now !== null && <IfBought p={p} />}
+      </div>
     </article>
+  );
+}
+
+/** What $1,000 would be worth now if bought at the ping, or 1, 5 or 15 minutes after it. */
+function IfBought({ p }: { p: Seen }) {
+  const rows: [string, number | undefined][] = [
+    ["At the ping", p.price ?? undefined],
+    ...DELAYS.map((m): [string, number | undefined] => [`+${m} min`, p.delayed[m]]),
+  ];
+  return (
+    <div className="w-full min-w-[13rem] border border-line bg-white/60 p-3 text-sm md:w-auto">
+      <p className="eyebrow mb-2 text-muted">If you bought ${COPY_USD.toLocaleString()}</p>
+      <table className="w-full tabular">
+        <tbody>
+          {rows.map(([label, price]) => {
+            const v = price === undefined ? null : copyPnl(price, p.now!);
+            return (
+              <tr key={label}>
+                <td className="py-0.5 pr-3 text-muted">{label}</td>
+                <td className="py-0.5 pr-3 text-right text-muted">{price === undefined ? "" : cents(price)}</td>
+                <td className={`py-0.5 text-right font-medium ${v === null ? "text-muted" : v >= 0 ? "text-blue" : "text-[#B3261E]"}`}>
+                  {v === null ? "—" : money(v)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-muted">Worth now at {cents(p.now!)}, after 1¢ cost</p>
+    </div>
   );
 }
