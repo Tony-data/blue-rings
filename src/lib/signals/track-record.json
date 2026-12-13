@@ -1,0 +1,135 @@
+{
+ "built": "2026-12-14",
+ "period": "2026-10-14 to 2026-12-13",
+ "min_n": 10,
+ "method": "first ping per wallet per market, bought 1 min after the ping +1c, held to payout; resolved only",
+ "cells": {
+  "aenews2|10-50c": {
+   "n": 17,
+   "avg": -0.1164,
+   "win": 0.353
+  },
+  "aenews2|50-85c": {
+   "n": 25,
+   "avg": 0.2627,
+   "win": 0.92
+  },
+  "aenews2|85-93c": {
+   "n": 6,
+   "avg": -0.4624,
+   "win": 0.5
+  },
+  "aenews2|93c+": {
+   "n": 9,
+   "avg": 0.027,
+   "win": 1.0
+  },
+  "dromedaryy|10-50c": {
+   "n": 40,
+   "avg": 0.1365,
+   "win": 0.325
+  },
+  "dromedaryy|50-85c": {
+   "n": 19,
+   "avg": 0.0146,
+   "win": 0.684
+  },
+  "dromedaryy|85-93c": {
+   "n": 1,
+   "avg": 0.1001,
+   "win": 1.0
+  },
+  "dromedaryy|93c+": {
+   "n": 1,
+   "avg": 0.0101,
+   "win": 1.0
+  },
+  "imnice|10-50c": {
+   "n": 6,
+   "avg": 0.7272,
+   "win": 0.667
+  },
+  "imnice|50-85c": {
+   "n": 5,
+   "avg": 0.0748,
+   "win": 0.8
+  },
+  "imnice|85-93c": {
+   "n": 6,
+   "avg": 0.1004,
+   "win": 1.0
+  },
+  "imnice|93c+": {
+   "n": 3,
+   "avg": 0.0237,
+   "win": 1.0
+  },
+  "mrworldwide|10-50c": {
+   "n": 28,
+   "avg": 0.6666,
+   "win": 0.571
+  },
+  "mrworldwide|50-85c": {
+   "n": 42,
+   "avg": 0.202,
+   "win": 0.881
+  },
+  "mrworldwide|85-93c": {
+   "n": 30,
+   "avg": 0.0662,
+   "win": 0.967
+  },
+  "mrworldwide|93c+": {
+   "n": 22,
+   "avg": 0.0241,
+   "win": 1.0
+  },
+  "seal7|10-50c": {
+   "n": 33,
+   "avg": 0.5657,
+   "win": 0.485
+  },
+  "seal7|50-85c": {
+   "n": 33,
+   "avg": -0.0174,
+   "win": 0.697
+  },
+  "seal7|85-93c": {
+   "n": 4,
+   "avg": 0.1099,
+   "win": 1.0
+  },
+  "seal7|93c+": {
+   "n": 2,
+   "avg": 0.0179,
+   "win": 1.0
+  }
+ },
+ "wallets": {
+  "aenews2": {
+   "n": 57,
+   "avg": 0.0361,
+   "win": 0.719
+  },
+  "dromedaryy": {
+   "n": 61,
+   "avg": 0.0959,
+   "win": 0.459
+  },
+  "imnice": {
+   "n": 20,
+   "avg": 0.2705,
+   "win": 0.85
+  },
+  "mrworldwide": {
+   "n": 122,
+   "avg": 0.2432,
+   "win": 0.852
+  },
+  "seal7": {
+   "n": 72,
+   "avg": 0.2579,
+   "win": 0.625
+  }
+ }
+}

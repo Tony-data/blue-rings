@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
+import track from "@/lib/signals/track-record.json";
 import { assess, copyPnl, COPY_USD, DELAYS, type Delayed, type Live } from "@/lib/signals/prices";
 import { decideAction } from "../actions";
 
@@ -32,6 +33,24 @@ function cents(x: number) {
 
 function money(x: number) {
   return `${x < 0 ? "−" : "+"}$${Math.abs(Math.round(x)).toLocaleString()}`;
+}
+
+type Stat = { n: number; avg: number; win: number };
+const CELLS = track.cells as Record<string, Stat>;
+const WALLETS = track.wallets as Record<string, Stat>;
+
+function band(price: number) {
+  return price <= 0.1 ? "<=10c" : price <= 0.5 ? "10-50c" : price <= 0.85 ? "50-85c" : price <= 0.93 ? "85-93c" : "93c+";
+}
+
+/** "Pings like this" from the backtest: this wallet in this price band, else the wallet overall, if there are enough. */
+function history(p: Seen): { what: string; s: Stat } | null {
+  if (p.kind !== "trade" || p.side !== "BUY" || p.price === null || !p.wallets) return null;
+  const b = band(p.price);
+  const cell = CELLS[`${p.wallets}|${b}`];
+  if (cell && cell.n >= track.min_n) return { what: `${p.wallets} at ${b.replace("c", "¢")}`, s: cell };
+  const all = WALLETS[p.wallets];
+  return all && all.n >= track.min_n ? { what: `${p.wallets}, all prices`, s: all } : null;
 }
 
 function matches(p: Seen, tab: Tab) {
@@ -149,6 +168,15 @@ function Row({ p }: { p: Seen }) {
         <a href={p.url} target="_blank" rel="noreferrer" className="display mt-2 block text-2xl leading-tight hover:text-blue">{p.headline}</a>
         <p className="mt-1 text-ink-2">{title}</p>
         {rest.length > 0 && <p className="mt-1 text-sm whitespace-pre-line text-muted">{rest.join("\n")}</p>}
+        {(() => {
+          const h = history(p);
+          return h ? (
+            <p className={`mt-2 text-sm ${h.s.avg >= 0 ? "text-blue" : "text-[#B3261E]"}`}>
+              Pings like this ({h.what}): {h.s.avg >= 0 ? "+" : "−"}{Math.abs(Math.round(h.s.avg * 100))}¢ per $1 on average,{" "}
+              {Math.round(h.s.win * 100)}% won ({h.s.n} pings, {track.period})
+            </p>
+          ) : null;
+        })()}
         {p.reasons.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-sm">
             {p.reasons.map(([sign, text], i) => (
