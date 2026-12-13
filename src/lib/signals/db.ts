@@ -82,6 +82,8 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`create index if not exists sig_pings_trade_ts on sig_pings (trade_ts desc)`,
     // why a ping can't be approved (a repeat add, a longshot, an agreement note); null = approvable
     sql`alter table sig_pings add column if not exists hold text`,
+    // the price 1, 5 and 15 minutes after the ping, saved once read: Polymarket drops 1-minute prices after ~7 days
+    sql`alter table sig_pings add column if not exists delayed jsonb`,
     sql`create table if not exists sig_decisions (
       ping_id int not null references sig_pings(id) on delete cascade,
       user_id int not null references sig_users(id) on delete cascade,

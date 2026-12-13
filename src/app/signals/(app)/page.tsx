@@ -1,8 +1,9 @@
+import { delayedPrices } from "@/lib/signals/delayed";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { pingsFor } from "@/lib/signals/pings";
 import { positions } from "@/lib/signals/positions";
-import { delayedPrices, livePrices } from "@/lib/signals/prices";
+import { livePrices } from "@/lib/signals/prices";
 import { Board } from "./board";
 
 export default function SignalsPage() {
