@@ -10,6 +10,7 @@ import { AUTH_COOKIE, isValidSession } from "@/lib/auth-token";
 import { createKey, revokeKey } from "@/lib/signals/keys";
 import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
 import { decide, type Status } from "@/lib/signals/pings";
+import { addWallet, removeWallet } from "@/lib/signals/wallets";
 
 export type FormState = { error: string | null; message?: string | null; secret?: string | null; tries: number };
 
@@ -226,4 +227,19 @@ export async function approvePairAction(id: string, prev: FormState): Promise<Fo
   };
   await sql`update sig_pairs set payload = ${JSON.stringify(payload)} where id = ${id} and payload is null`;
   return { error: null, message: "Approved. The computer is connecting now; you can close this page.", tries: prev.tries };
+}
+
+export async function addWalletAction(prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const error = await addWallet(String(form.get("who") ?? ""), user.name);
+  if (error) return { error, tries: prev.tries + 1 };
+  refresh();
+  return { error: null, message: "Added. Your Mac looks it up within about 20 seconds.", tries: prev.tries + 1 };
+}
+
+export async function removeWalletAction(id: number) {
+  await requireUser();
+  if (!Number.isInteger(id)) return;
+  await removeWallet(id);
+  refresh();
 }
