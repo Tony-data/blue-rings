@@ -36,7 +36,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
       ["Held: Adding to position, the same wallet buying more of an outcome it already pinged.", "watch.py · held()"],
       ["Held: Longshot, a buy at 10¢ or less.", "rules.py · longshot = 0.10"],
       ["\"N wallets agree\" pings buzz phones but can't be approved: same bet as the earlier pings.", "watch.py · CLUSTER_HOLD"],
-      ["Being added: crypto and sports markets held.", "Approved 14 Dec, not live yet"],
+      ["Held: Crypto or sports market (Polymarket's crypto, sports or esports tags). Unreadable tags: kept.", "rules.py · skip_tags = ('crypto', 'sports', 'esports')"],
       ["Being added: markets that end more than 30 days after the trade held.", "Approved 14 Dec, not live yet"],
     ],
   },
