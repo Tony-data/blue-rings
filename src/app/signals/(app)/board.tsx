@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
+import { assess, COPY_USD, type Live } from "@/lib/signals/prices";
 import { decideAction } from "../actions";
 
 const REFRESH_MS = 10_000;
-const TABS = ["Waiting", "Approved", "Skipped", "Good", "Bad", "All"] as const;
+const TABS = ["Waiting", "Missed", "Approved", "Skipped", "Good", "Bad", "All"] as const;
 type Tab = (typeof TABS)[number];
 
 const VERDICT: Record<string, { label: string; cls: string }> = {
@@ -23,8 +24,21 @@ function when(ts: number) {
   return new Date(ts * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
-function matches(p: Ping, tab: Tab) {
-  if (tab === "Waiting") return p.status === null;
+type Seen = Ping & ReturnType<typeof assess>;
+
+function cents(x: number) {
+  return `${(x * 100).toFixed(1)}¢`;
+}
+
+function money(x: number) {
+  return `${x < 0 ? "−" : "+"}$${Math.abs(Math.round(x)).toLocaleString()}`;
+}
+
+function matches(p: Seen, tab: Tab) {
+  const open = p.status === null && p.grade !== "thin";
+  if (tab === "Waiting") return open && !p.late;
+  if (tab === "Missed") return open && !!p.late && p.side === "BUY"; // too late now: what it would have made
+
   if (tab === "Approved") return p.status === "approved";
   if (tab === "Skipped") return p.status === "skipped";
   if (tab === "Good") return p.grade === "good";
@@ -32,7 +46,10 @@ function matches(p: Ping, tab: Tab) {
   return true;
 }
 
-export function Board({ pings, name, phone }: { pings: Ping[]; name: string; phone: boolean }) {
+export function Board({ pings: raw, live, nowS, name, phone }: {
+  pings: Ping[]; live: Record<string, Live>; nowS: number; name: string; phone: boolean;
+}) {
+  const pings: Seen[] = raw.map((p) => ({ ...p, ...assess(p, p.tokenId ? live[p.tokenId] : undefined, nowS) }));
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Waiting");
   useEffect(() => {
@@ -43,7 +60,7 @@ export function Board({ pings, name, phone }: { pings: Ping[]; name: string; pho
   const trades = pings.filter((p) => p.kind !== "move"); // fast moves are off; older ones stay hidden
   const shown = trades.filter((p) => matches(p, tab));
   const queue = pings.filter((p) => p.status === "approved");
-  const waiting = trades.filter((p) => p.status === null && p.grade !== "thin").length;
+  const waiting = trades.filter((p) => matches(p, "Waiting")).length;
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
@@ -111,21 +128,28 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-8 text-muted">{children}</p>;
 }
 
-function Row({ p }: { p: Ping }) {
+function Row({ p }: { p: Seen }) {
   const v = VERDICT[p.grade ?? ""] ?? VERDICT.neutral;
   const thin = p.grade === "thin";
+  const grey = thin || !!p.late;
   const [title, ...rest] = p.body.split("\n");
   return (
-    <article className={`grid gap-3 border-b border-line py-5 md:grid-cols-[8rem_1fr_auto] ${thin ? "opacity-60" : ""}`}>
+    <article className={`grid gap-3 border-b border-line py-5 md:grid-cols-[8rem_1fr_auto] ${grey ? "opacity-60" : ""}`}>
       <div className="tabular text-sm text-muted">{when(p.tradeTs)}</div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`eyebrow rounded-full px-2.5 py-1 ${v.cls}`}>{v.label}</span>
           {p.status && <span className="eyebrow text-muted">{p.status} · {p.decidedVia}</span>}
+          {p.late && !thin && <span className="eyebrow text-muted">{p.late}</span>}
         </div>
         <a href={p.url} target="_blank" rel="noreferrer" className="display mt-2 block text-2xl leading-tight hover:text-blue">{p.headline}</a>
         <p className="mt-1 text-ink-2">{title}</p>
         {rest.length > 0 && <p className="mt-1 text-sm whitespace-pre-line text-muted">{rest.join("\n")}</p>}
+        {p.pnl !== null && p.entry !== null && (
+          <p className={`mt-2 text-sm font-medium ${p.pnl >= 0 ? "text-blue" : "text-[#B3261E]"}`}>
+            If you&apos;d bought ${COPY_USD.toLocaleString()} at the ping ({cents(p.entry)} with costs): {money(p.pnl)} now
+          </p>
+        )}
         {p.reasons.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-sm">
             {p.reasons.map(([sign, text], i) => (
@@ -136,7 +160,7 @@ function Row({ p }: { p: Ping }) {
           </ul>
         )}
       </div>
-      {p.status === null && !thin && (
+      {p.status === null && !grey && (
         <div className="flex items-start gap-2">
           <form action={decideAction.bind(null, p.id, "approved")}>
             <button className="rounded-full bg-blue px-5 py-2 text-sm font-medium text-white hover:bg-blue-deep">Approve</button>

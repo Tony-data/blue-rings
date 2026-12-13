@@ -26,6 +26,7 @@ export type Ping = {
   nWallets: number | null;
   fillOk: boolean | null;
   fillText: string | null;
+  tokenId: string | null;
   status: Status | null; // this person's decision
   decidedVia: string | null;
   done: boolean; // this person's helper has run it
@@ -56,6 +57,7 @@ function toPing(r: Row): Ping {
     nWallets: r.n_wallets as number | null,
     fillOk: r.fill_ok as boolean | null,
     fillText: r.fill_text as string | null,
+    tokenId: r.token_id as string | null,
     status: (r.status as Status | null) ?? null,
     decidedVia: (r.via as string | null) ?? null,
     done: !!r.done,
@@ -97,7 +99,7 @@ export async function pendingApprovals(userId: number) {
     where d.user_id = ${userId} and d.status = 'approved' and d.done is null
       and d.decided > now() - interval '1 day'
     order by d.decided asc limit 50`) as Row[];
-  return rows.map((r) => ({ ...toPing(r), tokenId: r.token_id as string | null, decided: r.decided as string }));
+  return rows.map((r) => ({ ...toPing(r), decided: r.decided as string }));
 }
 
 export async function markDone(userId: number, pingId: number): Promise<boolean> {

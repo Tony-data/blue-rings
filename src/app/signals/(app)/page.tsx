@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { pingsFor } from "@/lib/signals/pings";
+import { livePrices } from "@/lib/signals/prices";
 import { Board } from "./board";
 
 export default function SignalsPage() {
@@ -14,5 +15,6 @@ export default function SignalsPage() {
 async function Dashboard() {
   const user = await requireUser();
   const pings = await pingsFor(user.id);
-  return <Board pings={pings} name={user.name} phone={user.telegramLinked} />;
+  const { prices, asOf } = await livePrices(pings.flatMap((p) => (p.tokenId && p.side === "BUY" ? [p.tokenId] : [])));
+  return <Board pings={pings} live={prices} nowS={asOf} name={user.name} phone={user.telegramLinked} />;
 }
