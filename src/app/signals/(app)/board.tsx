@@ -147,7 +147,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       </section>
 
       <Section id="pings" index="01" eyebrow="Watched wallets" title="Pings">
-        <div role="tablist" className="mb-4 flex flex-wrap gap-2">
+        <div role="tablist" className="mt-5 mb-4 flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
               className={`rounded-full border px-4 py-1.5 text-sm whitespace-nowrap ${tab === t ? "border-ink bg-ink text-white" : "border-line hover:border-ink"}`}>
