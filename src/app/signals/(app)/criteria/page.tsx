@@ -23,7 +23,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
       ["A wallet's buys of the same outcome within 30 minutes are added up as one buy.", "rules.py · add_up_minutes = 30"],
       ["It pings when that total reaches $500 for prices between 10¢ and 50¢ …", "rules.py · min_usd_cheap = 500, cheap_lo = 0.10, cheap_hi = 0.50"],
       ["… or $1,000 at any other price, and again each time another full line is added.", "rules.py · min_usd = 1000"],
-      ["A sell of $1,000 or more pings as an Exit.", "rules.py · sells = True, min_usd"],
+      ["A sell of $1,000 or more pings as an Exit, only if we pinged that wallet's buy of the same outcome.", "rules.py · sells = True, min_usd; watch.py · handle()"],
       ["\"N wallets agree\": 2+ tracked wallets buy the same outcome within 24 hours, each with $250 or more.", "rules.py · cluster_wallets = 2, cluster_hours = 24, cluster_min_usd = 250"],
     ],
   },
