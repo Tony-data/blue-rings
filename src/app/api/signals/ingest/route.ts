@@ -59,7 +59,7 @@ export async function POST(request: Request) {
 
   const id = rows[0]?.id;
   if (id && b.notify === true) {
-    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold: str(b.hold, 200) });
+    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold: str(b.hold, 200), side: str(b.side, 10) });
     await sql`update sig_pings set notified = true where id = ${id}`;
   }
   return Response.json({ id: id ?? null, duplicate: !id });
