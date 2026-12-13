@@ -4,7 +4,7 @@ import { keyOwner } from "@/lib/signals/keys";
 import { sendPing } from "@/lib/signals/phone";
 import type { Reason } from "@/lib/signals/pings";
 
-const KINDS = new Set(["trade", "cluster", "move"]);
+const KINDS = new Set(["trade", "cluster"]); // fast moves ("move") are off: only tracked-wallet trades
 
 function str(v: unknown, max = 2000): string | null {
   return typeof v === "string" ? v.slice(0, max) : null;

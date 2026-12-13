@@ -10,6 +10,7 @@ import {
   saveBotAction,
   savePushoverAppAction,
   linkTelegramAction,
+  testPingAction,
   logoutEverywhereAction,
   pushoverAction,
   revokeKeyAction,
@@ -44,6 +45,7 @@ function Block({ index, title, children }: { index: string; title: string; child
 
 export function SettingsForms({ user, bot, pushoverApp, keys }: { user: User; bot: boolean; pushoverApp: boolean; keys: Key[] }) {
   const [tg, linkTg, tgPending] = useActionState(linkTelegramAction, initial);
+  const [test, sendTest, testPending] = useActionState(testPingAction, initial);
   const [po, savePo] = useActionState(pushoverAction, initial);
   const [key, makeKey] = useActionState(createKeyAction, initial);
   const [pw, changePw] = useActionState(changePasswordAction, initial);
@@ -60,7 +62,9 @@ export function SettingsForms({ user, bot, pushoverApp, keys }: { user: User; bo
         {user.telegramLinked ? (
           <div className="flex flex-wrap items-center gap-4">
             <p>Linked. Pings arrive in your own chat with the bot; your taps decide only for you.</p>
+            <form action={sendTest}><button className={solid} disabled={testPending}>Send test ping</button></form>
             <form action={unlinkTelegramAction}><button className={outline}>Unlink</button></form>
+            <Note s={test} />
           </div>
         ) : !bot ? (
           <p>The Telegram bot isn&apos;t set up yet{user.isAdmin ? ": paste its token below under Owner." : "."}</p>
