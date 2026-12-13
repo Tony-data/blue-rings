@@ -1,0 +1,61 @@
+/**
+ * Telegram webhook: Approve / Skip taps and "/start <code>" to link a person's chat. Telegram signs each call with
+ * the secret set at registration (Settings → Connect the bot); anything without it is ignored.
+ */
+import { timingSafeEqual } from "node:crypto";
+import { db } from "@/lib/signals/db";
+import { sha256 } from "@/lib/signals/crypto";
+import { decide } from "@/lib/signals/pings";
+import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
+
+type Update = {
+  message?: { chat: { id: number; type: string }; text?: string };
+  callback_query?: { id: string; from: { id: number }; data?: string };
+};
+
+async function signed(request: Request) {
+  if (!(await telegramConfigured())) return false;
+  const got = Buffer.from(request.headers.get("x-telegram-bot-api-secret-token") ?? "");
+  const want = Buffer.from(await webhookSecret());
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+export async function POST(request: Request) {
+  if (!(await signed(request))) return new Response("forbidden", { status: 403 });
+  const u = (await request.json().catch(() => ({}))) as Update;
+  const sql = await db();
+
+  const msg = u.message;
+  if (msg?.text?.startsWith("/start") && msg.chat.type === "private") {
+    const code = msg.text.split(/\s+/)[1] ?? "";
+    const rows = (await sql`
+      delete from sig_tg_codes where code_hash = ${sha256(code)} and expires > now() returning user_id`) as { user_id: number }[];
+    if (!rows[0]) {
+      await telegram("sendMessage", { chat_id: msg.chat.id, text: "That link has expired. Make a new one in Signals → Settings." });
+    } else {
+      await sql`update sig_users set telegram_chat_id = null where telegram_chat_id = ${msg.chat.id}`;
+      const [user] = (await sql`update sig_users set telegram_chat_id = ${msg.chat.id} where id = ${rows[0].user_id}
+                               returning name`) as { name: string }[];
+      await telegram("sendMessage", { chat_id: msg.chat.id, text: `Linked to ${user.name}. Pings will arrive here.` });
+    }
+    return Response.json({ ok: true });
+  }
+
+  const q = u.callback_query;
+  const m = /^(approved|skipped):(\d+)$/.exec(q?.data ?? "");
+  if (q && m) {
+    const [user] = (await sql`select id, name from sig_users where telegram_chat_id = ${q.from.id}`) as {
+      id: number;
+      name: string;
+    }[];
+    let text = "This chat isn't linked to a Signals account.";
+    if (user) {
+      const status = m[1] as "approved" | "skipped";
+      const first = await decide(Number(m[2]), user.id, status, "telegram");
+      text = first ? (status === "approved" ? "Approved: queued for your helper" : "Skipped") : "You already decided this one";
+      if (first) await markMessageDecided(Number(m[2]), user.id, status, user.name);
+    }
+    await telegram("answerCallbackQuery", { callback_query_id: q.id, text });
+  }
+  return Response.json({ ok: true });
+}

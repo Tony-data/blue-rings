@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, type SyntheticEvent } from "react";
+import { Suspense, useActionState, useState, type SyntheticEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { login, type LoginState } from "../actions";
 
 const initial: LoginState = { error: null, tries: 0 };
@@ -14,6 +15,9 @@ export function LoginForm() {
 
   return (
     <form action={action} className="w-full">
+      <Suspense fallback={null}>
+        <NextField />
+      </Suspense>
       <label htmlFor="password" className="sr-only">
         Password
       </label>
@@ -80,4 +84,10 @@ function PasswordBox({ shake, pending, invalid }: { shake: boolean; pending: boo
       </div>
     </div>
   );
+}
+
+/** Where to go after signing in (e.g. back to Signals setup); the server only follows same-site paths. */
+function NextField() {
+  const next = useSearchParams().get("next") ?? "";
+  return <input type="hidden" name="next" value={next} />;
 }
