@@ -33,6 +33,8 @@ export function AccountForm({
       )}
       <label className="block"><span className="eyebrow text-muted">Password (12+ characters)</span>
         <input name="password" type="password" required minLength={12} autoComplete="new-password" className={input} /></label>
+      <label className="block"><span className="eyebrow text-muted">Type it again</span>
+        <input name="confirm" type="password" required minLength={12} autoComplete="new-password" className={input} /></label>
       <p role="alert" className="min-h-5 text-sm text-[#B3261E]">{state.error ?? ""}</p>
       <button disabled={pending} className="h-12 w-full rounded-full bg-blue font-medium text-white hover:bg-blue-deep disabled:opacity-60">
         {pending ? "One moment…" : button}

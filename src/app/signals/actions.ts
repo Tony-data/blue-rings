@@ -46,6 +46,7 @@ export async function changePasswordAction(prev: FormState, form: FormData): Pro
   const current = String(form.get("current") ?? "");
   const next = String(form.get("next") ?? "");
   if (next.length < 12) return { error: "Use at least 12 characters.", tries: prev.tries + 1 };
+  if (next !== String(form.get("confirm") ?? "")) return { error: "The two new passwords don't match.", tries: prev.tries + 1 };
   const sql = await db();
   const [row] = (await sql`select pw_hash from sig_users where id = ${user.id}`) as { pw_hash: string }[];
   if (!(await verifyPassword(current, row.pw_hash))) {
@@ -189,6 +190,7 @@ export async function setupAction(prev: FormState, form: FormData): Promise<Form
   const password = String(form.get("password") ?? "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !name) return { error: "Add your name and email.", tries: prev.tries + 1 };
   if (password.length < 12) return { error: "Use a password of at least 12 characters.", tries: prev.tries + 1 };
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords don't match.", tries: prev.tries + 1 };
   const sql = await db();
   const [{ n }] = (await sql`select count(*)::int as n from sig_users`) as { n: number }[];
   if (n > 0) return { error: "Setup is already done. Sign in instead.", tries: prev.tries + 1 };
@@ -201,6 +203,7 @@ export async function acceptInviteAction(prev: FormState, form: FormData): Promi
   const token = String(form.get("t") ?? "");
   const password = String(form.get("password") ?? "");
   if (password.length < 12) return { error: "Use a password of at least 12 characters.", tries: prev.tries + 1 };
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords don't match.", tries: prev.tries + 1 };
   const sql = await db();
   const rows = (await sql`delete from sig_invites where token_hash = ${sha256(token)} and expires > now()
                           returning email, name`) as { email: string; name: string }[];
