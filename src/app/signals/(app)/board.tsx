@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
 import { decideAction } from "../actions";
 
-const REFRESH_MS = 20_000;
+const REFRESH_MS = 10_000;
 const TABS = ["Waiting", "Approved", "Skipped", "Good", "Bad", "All"] as const;
 type Tab = (typeof TABS)[number];
 
