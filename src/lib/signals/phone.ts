@@ -1,0 +1,122 @@
+/**
+ * Phone pings. Telegram: each person links their own chat (Settings → Link Telegram) and gets their own message
+ * with Approve / Skip; a tap decides for the person who tapped, nobody else. Pushover (optional, per person):
+ * fast moves at emergency priority, which rings through Do Not Disturb until acknowledged.
+ */
+import { createHmac } from "node:crypto";
+import { db } from "./db";
+import type { Ping, Reason } from "./pings";
+
+const LABEL: Record<string, string> = {
+  good: "Looks good",
+  bad: "Looks bad",
+  neutral: "Mixed",
+  exit: "Exit",
+  move: "Fast move",
+  thin: "Too thin",
+};
+
+export function telegramConfigured() {
+  return !!process.env.TELEGRAM_BOT_TOKEN;
+}
+
+/** Telegram sends this with every webhook call; derived from the bot token so there's one less secret to keep. */
+export function webhookSecret(): string {
+  return createHmac("sha256", process.env.TELEGRAM_BOT_TOKEN ?? "").update("blue-rings:webhook").digest("hex");
+}
+
+export async function telegram(method: string, body: Record<string, unknown>) {
+  const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return (await res.json()) as { ok: boolean; result?: { message_id: number }; description?: string };
+}
+
+function messageText(p: Pick<Ping, "grade" | "headline" | "body" | "url">, reasons: Reason[]) {
+  const why = reasons.map(([sign, text]) => `\n${sign || "•"} ${text}`).join("");
+  return `${LABEL[p.grade ?? ""] ?? "Ping"}: ${p.headline}\n${p.body}${why}\n${p.url}`;
+}
+
+export function buttons(pingId: number) {
+  return {
+    inline_keyboard: [
+      [
+        { text: "Approve", callback_data: `approved:${pingId}` },
+        { text: "Skip", callback_data: `skipped:${pingId}` },
+      ],
+    ],
+  };
+}
+
+/** Sends a new ping to everyone who linked a phone. Failures are logged, never thrown: the ping is stored either way. */
+export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons">) {
+  const sql = await db();
+  const users = (await sql`select id, telegram_chat_id, pushover_user from sig_users`) as {
+    id: number;
+    telegram_chat_id: string | null;
+    pushover_user: string | null;
+  }[];
+  await Promise.all(
+    users.map(async (u) => {
+      if (u.telegram_chat_id && telegramConfigured()) {
+        try {
+          const r = await telegram("sendMessage", {
+            chat_id: u.telegram_chat_id,
+            text: messageText(p, p.reasons).slice(0, 4000),
+            reply_markup: buttons(p.id),
+            link_preview_options: { is_disabled: true },
+          });
+          if (r.ok && r.result) {
+            await sql`insert into sig_tg_messages values (${p.id}, ${u.id}, ${u.telegram_chat_id}, ${r.result.message_id})
+                      on conflict do nothing`;
+          } else console.error("telegram send failed", r.description);
+        } catch (err) {
+          console.error("telegram send failed", err);
+        }
+      }
+      if (u.pushover_user && p.kind === "move" && process.env.PUSHOVER_TOKEN) {
+        try {
+          await fetch("https://api.pushover.net/1/messages.json", {
+            method: "POST",
+            body: new URLSearchParams({
+              token: process.env.PUSHOVER_TOKEN,
+              user: u.pushover_user,
+              title: p.headline.slice(0, 250),
+              message: p.body.slice(0, 1000),
+              url: p.url,
+              priority: "2",
+              retry: "60",
+              expire: "1800",
+              sound: "persistent",
+            }),
+            signal: AbortSignal.timeout(10_000),
+          });
+        } catch (err) {
+          console.error("pushover send failed", err);
+        }
+      }
+    }),
+  );
+}
+
+/** After a decision (from anywhere), update that person's Telegram message so it can't be tapped again. */
+export async function markMessageDecided(pingId: number, userId: number, status: string, who: string) {
+  if (!telegramConfigured()) return;
+  const sql = await db();
+  const rows = (await sql`
+    select m.chat_id, m.message_id, p.grade, p.headline, p.body, p.url, p.reasons
+    from sig_tg_messages m join sig_pings p on p.id = m.ping_id
+    where m.ping_id = ${pingId} and m.user_id = ${userId}`) as Record<string, unknown>[];
+  const m = rows[0];
+  if (!m) return;
+  const verdict = status === "approved" ? `✅ Approved by ${who}: queued for your helper` : `Skipped by ${who}`;
+  await telegram("editMessageText", {
+    chat_id: m.chat_id,
+    message_id: m.message_id,
+    text: `${messageText(m as Pick<Ping, "grade" | "headline" | "body" | "url">, m.reasons as Reason[])}\n\n${verdict}`.slice(0, 4096),
+    link_preview_options: { is_disabled: true },
+  }).catch((err) => console.error("telegram edit failed", err));
+}

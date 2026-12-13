@@ -1,0 +1,102 @@
+/**
+ * Signals storage: Neon Postgres (connected in Vercel → Storage, which sets DATABASE_URL).
+ * Tables are created on first use, so a fresh database needs no manual step.
+ * Every query goes through the tagged template, which sends values as parameters, never as SQL text.
+ */
+import { neon } from "@neondatabase/serverless";
+
+function client() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  return neon(url);
+}
+
+let ready: Promise<void> | null = null;
+
+/** The database client, after the tables exist. */
+export async function db() {
+  const sql = client();
+  ready ??= createTables(sql).catch((err) => {
+    ready = null;
+    throw err;
+  });
+  await ready;
+  return sql;
+}
+
+async function createTables(sql: ReturnType<typeof client>) {
+  await sql.transaction([
+    sql`create table if not exists sig_users (
+      id serial primary key,
+      email text not null unique,
+      name text not null,
+      pw_hash text not null,
+      is_admin boolean not null default false,
+      telegram_chat_id bigint unique,
+      pushover_user text,
+      created timestamptz not null default now())`,
+    sql`create table if not exists sig_sessions (
+      token_hash text primary key,
+      user_id int not null references sig_users(id) on delete cascade,
+      created timestamptz not null default now(),
+      expires timestamptz not null)`,
+    sql`create table if not exists sig_login_failures (
+      bucket text not null,
+      at timestamptz not null default now())`,
+    sql`create index if not exists sig_login_failures_bucket on sig_login_failures (bucket, at)`,
+    sql`create table if not exists sig_keys (
+      key_hash text primary key,
+      user_id int not null references sig_users(id) on delete cascade,
+      kind text not null check (kind in ('watcher', 'helper')),
+      label text not null,
+      created timestamptz not null default now(),
+      last_used timestamptz)`,
+    sql`create table if not exists sig_pings (
+      id serial primary key,
+      source_id int not null unique,
+      received timestamptz not null default now(),
+      trade_ts bigint not null,
+      kind text not null,
+      headline text not null,
+      body text not null,
+      url text not null,
+      wallets text,
+      side text,
+      outcome text,
+      title text,
+      price double precision,
+      usd double precision,
+      token_id text,
+      condition_id text,
+      grade text,
+      score int,
+      reasons jsonb not null default '[]',
+      price_now double precision,
+      move_from double precision,
+      move_secs int,
+      n_trades int,
+      n_wallets int,
+      fill_ok boolean,
+      fill_text text,
+      notified boolean not null default false)`,
+    sql`create index if not exists sig_pings_trade_ts on sig_pings (trade_ts desc)`,
+    sql`create table if not exists sig_decisions (
+      ping_id int not null references sig_pings(id) on delete cascade,
+      user_id int not null references sig_users(id) on delete cascade,
+      status text not null check (status in ('approved', 'skipped')),
+      via text not null,
+      decided timestamptz not null default now(),
+      done timestamptz,
+      primary key (ping_id, user_id))`,
+    sql`create table if not exists sig_tg_codes (
+      code_hash text primary key,
+      user_id int not null references sig_users(id) on delete cascade,
+      expires timestamptz not null)`,
+    sql`create table if not exists sig_tg_messages (
+      ping_id int not null references sig_pings(id) on delete cascade,
+      user_id int not null references sig_users(id) on delete cascade,
+      chat_id bigint not null,
+      message_id bigint not null,
+      primary key (ping_id, user_id))`,
+  ]);
+}

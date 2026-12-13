@@ -1,0 +1,109 @@
+/** Pings (wallet trades and fast moves) and each person's own decision on them. */
+import { db } from "./db";
+
+export type Reason = [sign: "+" | "-" | "", text: string];
+export type Status = "approved" | "skipped";
+
+export type Ping = {
+  id: number;
+  tradeTs: number;
+  kind: "trade" | "cluster" | "move";
+  headline: string;
+  body: string;
+  url: string;
+  wallets: string | null;
+  side: string | null;
+  outcome: string | null;
+  title: string | null;
+  price: number | null;
+  usd: number | null;
+  grade: string | null;
+  reasons: Reason[];
+  priceNow: number | null;
+  moveFrom: number | null;
+  moveSecs: number | null;
+  nTrades: number | null;
+  nWallets: number | null;
+  fillOk: boolean | null;
+  fillText: string | null;
+  status: Status | null; // this person's decision
+  decidedVia: string | null;
+  done: boolean; // this person's helper has run it
+};
+
+type Row = Record<string, unknown>;
+
+function toPing(r: Row): Ping {
+  return {
+    id: r.id as number,
+    tradeTs: Number(r.trade_ts),
+    kind: r.kind as Ping["kind"],
+    headline: r.headline as string,
+    body: r.body as string,
+    url: r.url as string,
+    wallets: r.wallets as string | null,
+    side: r.side as string | null,
+    outcome: r.outcome as string | null,
+    title: r.title as string | null,
+    price: r.price as number | null,
+    usd: r.usd as number | null,
+    grade: r.grade as string | null,
+    reasons: (r.reasons as Reason[]) ?? [],
+    priceNow: r.price_now as number | null,
+    moveFrom: r.move_from as number | null,
+    moveSecs: r.move_secs as number | null,
+    nTrades: r.n_trades as number | null,
+    nWallets: r.n_wallets as number | null,
+    fillOk: r.fill_ok as boolean | null,
+    fillText: r.fill_text as string | null,
+    status: (r.status as Status | null) ?? null,
+    decidedVia: (r.via as string | null) ?? null,
+    done: !!r.done,
+  };
+}
+
+/** The latest pings with this person's decisions. */
+export async function pingsFor(userId: number, limit = 300): Promise<Ping[]> {
+  const sql = await db();
+  const rows = (await sql`
+    select p.*, d.status, d.via, d.done from sig_pings p
+    left join sig_decisions d on d.ping_id = p.id and d.user_id = ${userId}
+    order by p.trade_ts desc, p.id desc limit ${limit}`) as Row[];
+  return rows.map(toPing);
+}
+
+export async function pingById(id: number): Promise<Ping | null> {
+  const sql = await db();
+  const rows = (await sql`select * from sig_pings where id = ${id}`) as Row[];
+  return rows[0] ? toPing(rows[0]) : null;
+}
+
+/** Records this person's decision. First decision wins; returns false if they had already decided. */
+export async function decide(pingId: number, userId: number, status: Status, via: string): Promise<boolean> {
+  const sql = await db();
+  const rows = await sql`
+    insert into sig_decisions (ping_id, user_id, status, via)
+    select ${pingId}, ${userId}, ${status}, ${via} where exists (select 1 from sig_pings where id = ${pingId})
+    on conflict (ping_id, user_id) do nothing
+    returning ping_id`;
+  return rows.length === 1;
+}
+
+/** Approvals this person's helper hasn't acted on yet, oldest first. */
+export async function pendingApprovals(userId: number) {
+  const sql = await db();
+  const rows = (await sql`
+    select p.*, d.status, d.via, d.decided from sig_decisions d join sig_pings p on p.id = d.ping_id
+    where d.user_id = ${userId} and d.status = 'approved' and d.done is null
+      and d.decided > now() - interval '1 day'
+    order by d.decided asc limit 50`) as Row[];
+  return rows.map((r) => ({ ...toPing(r), tokenId: r.token_id as string | null, decided: r.decided as string }));
+}
+
+export async function markDone(userId: number, pingId: number): Promise<boolean> {
+  const sql = await db();
+  const rows = await sql`
+    update sig_decisions set done = now()
+    where user_id = ${userId} and ping_id = ${pingId} and status = 'approved' and done is null returning ping_id`;
+  return rows.length === 1;
+}
