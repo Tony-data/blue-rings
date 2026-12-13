@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { logoutAction } from "../actions";
+import { LiveStatus } from "../live-status";
 
 export const metadata: Metadata = { title: "Blue Rings · Signals" };
 
@@ -16,6 +17,7 @@ export default function SignalsLayout({ children }: { children: React.ReactNode 
             <span className="display text-xl leading-none">Blue Rings</span>
             <span className="eyebrow text-blue">Signals</span>
           </Link>
+          <LiveStatus />
           <nav aria-label="Signals" className="ml-auto flex items-center gap-5 text-sm">
             <Link href="/signals#moves" className="hidden sm:inline hover:text-blue">Moves</Link>
             <Link href="/signals#pings" className="hidden sm:inline hover:text-blue">Pings</Link>
