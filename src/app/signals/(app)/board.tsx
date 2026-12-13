@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
+import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
 import { assess, copyPnl, COPY_USD, DELAYS, type Delayed, type Live } from "@/lib/signals/prices";
 import { decideAction } from "../actions";
@@ -25,7 +26,33 @@ function when(ts: number) {
   return new Date(ts * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
-type Seen = Ping & ReturnType<typeof assess> & { now: number | null; delayed: Delayed };
+type Seen = Ping & ReturnType<typeof assess> & {
+  now: number | null; delayed: Delayed; live?: Live;
+  nth: number; nthWallet: number; // this is the nth buy ping on this outcome (any wallet / this wallet)
+  holds?: Held | null; // the wallet's position now: null = it no longer holds any; undefined = unknown
+  nowS: number;
+};
+
+const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
+function until(s: number) {
+  const d = s / 86400;
+  return d < 1 ? `${Math.max(1, Math.round(s / 3600))}h` : d < 60 ? `${Math.round(d)} days` : `${Math.round(d / 30)} months`;
+}
+
+/** Pile-up, is the wallet still in, and when the market ends: the context for a buy ping. */
+function context(p: Seen): string[] {
+  if (p.kind !== "trade" || p.side !== "BUY") return [];
+  const out: string[] = [];
+  if (p.nth > 1)
+    out.push(`${ord(p.nth)} buy ping on this outcome${p.nthWallet > 1 ? ` (${p.wallets}'s ${ord(p.nthWallet)})` : ""}`);
+  if (p.holds) out.push(`${p.wallets} still holds $${Math.round(p.holds.value).toLocaleString()} here, avg ${cents(p.holds.avg)}`);
+  else if (p.holds === null && !p.live?.closed) out.push(`${p.wallets} no longer holds this`);
+  const l = p.live;
+  if (l && !l.closed && l.end) out.push(l.end > p.nowS ? `Ends in ${until(l.end - p.nowS)}` : "Past its end date, awaiting result");
+  if (l && !l.closed && l.liquidity !== null) out.push(`$${Math.round(l.liquidity / 1000).toLocaleString()}k liquidity`);
+  return out;
+}
 
 function cents(x: number) {
   return `${(x * 100).toFixed(1)}¢`;
@@ -65,12 +92,26 @@ function matches(p: Seen, tab: Tab) {
   return true;
 }
 
-export function Board({ pings: raw, live, delayed, nowS, name, phone }: {
-  pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>; nowS: number; name: string; phone: boolean;
+export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone }: {
+  pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>;
+  held: Record<string, Held>; read: string[]; nowS: number; name: string; phone: boolean;
 }) {
+  const count = new Map<string, number>();
+  const nth = new Map<number, [number, number]>();
+  for (const p of [...raw].reverse()) { // oldest first
+    if (p.kind !== "trade" || p.side !== "BUY" || !p.tokenId) continue;
+    const a = (count.get(p.tokenId) ?? 0) + 1, w = (count.get(`${p.wallets}|${p.tokenId}`) ?? 0) + 1;
+    count.set(p.tokenId, a).set(`${p.wallets}|${p.tokenId}`, w);
+    nth.set(p.id, [a, w]);
+  }
   const pings: Seen[] = raw.map((p) => {
     const l = p.tokenId ? live[p.tokenId] : undefined;
-    return { ...p, ...assess(p, l, nowS), now: l?.price ?? null, delayed: delayed[p.id] ?? {} };
+    const [a, w] = nth.get(p.id) ?? [1, 1];
+    const key = `${p.wallets}|${p.tokenId}`;
+    return {
+      ...p, ...assess(p, l, nowS), now: l?.price ?? null, delayed: delayed[p.id] ?? {}, live: l, nth: a, nthWallet: w, nowS,
+      holds: held[key] ?? (p.wallets && read.includes(p.wallets) ? null : undefined),
+    };
   });
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Waiting");
@@ -177,6 +218,7 @@ function Row({ p }: { p: Seen }) {
             </p>
           ) : null;
         })()}
+        {context(p).length > 0 && <p className="mt-2 text-sm text-ink-2">{context(p).join(" · ")}</p>}
         {p.reasons.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-sm">
             {p.reasons.map(([sign, text], i) => (

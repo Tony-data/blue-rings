@@ -2,12 +2,21 @@
  * Current price of each outcome token, from Polymarket's public Gamma API: the live price for open markets, the
  * payout (1 or 0) for resolved ones. Used to show what a ping would have made and whether it's too late to act on.
  */
-export type Live = { price: number; closed: boolean };
+/** end: when the market is due to end; closedAt: when it closed; times in seconds. liquidity in $. */
+export type Live = { price: number; closed: boolean; end: number | null; closedAt: number | null; liquidity: number | null };
 
 const GAMMA = "https://gamma-api.polymarket.com/markets";
 const CHUNK = 40; // token ids are ~77 characters; this keeps each URL well under limits
 
-type Market = { clobTokenIds?: string; outcomePrices?: string; closed?: boolean };
+type Market = {
+  clobTokenIds?: string; outcomePrices?: string; closed?: boolean;
+  endDate?: string; closedTime?: string; liquidityNum?: number;
+};
+
+const secs = (s?: string) => {
+  const t = s ? Date.parse(s.replace(" ", "T").replace(/\+00$/, "Z")) : NaN;
+  return Number.isFinite(t) ? t / 1000 : null;
+};
 
 async function fetchChunk(ids: string[], closed: boolean): Promise<Market[]> {
   const q = new URLSearchParams(ids.map((id) => ["clob_token_ids", id]));
@@ -32,7 +41,9 @@ export async function livePrices(tokenIds: string[]): Promise<{ prices: Record<s
       const prices = JSON.parse(m.outcomePrices ?? "[]") as string[];
       tokens.forEach((t, i) => {
         const p = Number(prices[i]);
-        if (Number.isFinite(p)) out[t] = { price: p, closed: !!m.closed };
+        if (Number.isFinite(p))
+          out[t] = { price: p, closed: !!m.closed, end: secs(m.endDate), closedAt: secs(m.closedTime),
+            liquidity: Number.isFinite(m.liquidityNum) ? m.liquidityNum! : null };
       });
     } catch {
       // malformed market: skip it

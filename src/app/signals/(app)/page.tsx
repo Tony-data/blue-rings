@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { pingsFor } from "@/lib/signals/pings";
+import { positions } from "@/lib/signals/positions";
 import { delayedPrices, livePrices } from "@/lib/signals/prices";
 import { Board } from "./board";
 
@@ -16,6 +17,10 @@ async function Dashboard() {
   const user = await requireUser();
   const pings = await pingsFor(user.id);
   const { prices, asOf } = await livePrices(pings.flatMap((p) => (p.tokenId && p.side === "BUY" ? [p.tokenId] : [])));
-  const delayed = await delayedPrices(pings, asOf);
-  return <Board pings={pings} live={prices} delayed={delayed} nowS={asOf} name={user.name} phone={user.telegramLinked} />;
+  const buyers = [...new Set(pings.flatMap((p) => (p.kind === "trade" && p.side === "BUY" && p.wallets ? [p.wallets] : [])))];
+  const [delayed, { held, read }] = await Promise.all([delayedPrices(pings, asOf), positions(buyers)]);
+  return (
+    <Board pings={pings} live={prices} delayed={delayed} held={held} read={read} nowS={asOf}
+      name={user.name} phone={user.telegramLinked} />
+  );
 }
