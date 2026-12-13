@@ -132,12 +132,14 @@ export function SettingsForms({ user, bot, pushoverApp, keys }: { user: User; bo
       </Block>
 
       <Block index="04 / Account" title="Password">
-        <form action={changePw} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <form action={changePw} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
           <input type="hidden" name="username" value={user.email} autoComplete="username" />
           <label><span className="eyebrow text-muted">Current</span>
             <input name="current" type="password" required autoComplete="current-password" className={input} /></label>
           <label><span className="eyebrow text-muted">New (12+ characters)</span>
             <input name="next" type="password" required minLength={12} autoComplete="new-password" className={input} /></label>
+          <label><span className="eyebrow text-muted">New again</span>
+            <input name="confirm" type="password" required minLength={12} autoComplete="new-password" className={input} /></label>
           <button className={solid}>Change</button>
         </form>
         <Note s={pw} />
