@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
+import { getSetting } from "@/lib/signals/db";
 import { listKeys } from "@/lib/signals/keys";
+import type { Heartbeat } from "@/app/api/signals/heartbeat/route";
 import { pushoverToken, telegramConfigured } from "@/lib/signals/phone";
 import { SettingsForms } from "./forms";
 
@@ -15,11 +17,16 @@ export default function SettingsPage() {
 async function Settings() {
   const user = await requireUser();
   const keys = await listKeys(user.id);
+  const beat = user.isAdmin ? await getSetting("heartbeat") : null;
+  const watcher = user.isAdmin
+    ? { beat: beat ? (JSON.parse(beat) as Heartbeat) : null, requested: Number(await getSetting("restart_request")) || null }
+    : null;
   return (
     <SettingsForms
       user={user}
       bot={await telegramConfigured()}
       pushoverApp={!!(await pushoverToken())}
+      watcher={watcher}
       keys={keys.map((k) => ({ ...k, created: String(k.created), last_used: k.last_used ? String(k.last_used) : null }))}
     />
   );

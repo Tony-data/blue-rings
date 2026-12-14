@@ -158,6 +158,19 @@ export async function savePushoverAppAction(prev: FormState, form: FormData): Pr
   return { error: null, message: token ? "Saved." : "Pushover turned off.", tries: prev.tries };
 }
 
+/** Owner: ask the Mac watcher to pull main and restart (it picks this up from its next heartbeat reply). */
+export async function restartWatcherAction(prev: FormState): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "Only an owner can do this.", tries: prev.tries + 1 };
+  await setSetting("restart_request", String(Date.now() / 1000));
+  refresh();
+  return {
+    error: null,
+    message: "Sent. The Mac picks it up within ~10 seconds, checks the new code and restarts; refresh in a minute.",
+    tries: prev.tries,
+  };
+}
+
 /** Owner: one code that connects this Mac (watcher + approve helper). Paste it into the Mac dashboard. */
 export async function macCodeAction(prev: FormState): Promise<FormState> {
   const user = await requireUser();
