@@ -68,10 +68,11 @@ function notNow(p: Seen): string | null {
   if (p.nthWallet > 1) return "Repeat add: only the first buy is approvable";
   if (p.price <= LONGSHOT) return "10¢ or less";
   const l = p.live;
-  if (l?.end && l.end < p.nowS) return "Past its end date";
-  if (l?.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
-  if (l && l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
-  if (p.holds === null) return `${p.wallets} has sold out`;
+  if (!l) return "No current price from Polymarket: can't check it";
+  if (l.end && l.end < p.nowS) return "Past its end date";
+  if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
+  if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
+  if (p.holds === null || (p.holds && p.holds.value < 1)) return `${p.wallets} has sold out`; // an emptied position lingers at $0
   return null;
 }
 
