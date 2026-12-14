@@ -18,6 +18,8 @@ export default function ResultsPage({ searchParams }: PageProps<"/signals/result
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(Math.round(x)).toLocaleString()}`;
 const usd = (x: number) => `$${Math.round(x).toLocaleString()}`;
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
+/** A return as a signed % of the money it's on, e.g. "+3.8%": works for any bet size. */
+const ret = (pnl: number, on: number) => (on ? `${pnl < 0 ? "−" : "+"}${Math.abs((100 * pnl) / on).toFixed(1)}%` : "—");
 const day = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
 
@@ -42,7 +44,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/signals/res
         <h1 className="display mt-3 text-[clamp(2.75rem,6vw,5rem)] leading-none">Results</h1>
         <p className="display mt-4 max-w-2xl text-xl text-blue">
           If we had taken every ping today&apos;s rules let us approve: ${SIZE.toLocaleString()} each, bought {at} minutes
-          after the ping at the real price then, +1¢ cost.
+          after the ping at the real price then, +1¢ cost. Returns are a % of what you bet, so they hold for any bet
+          size; $ figures are at ${SIZE.toLocaleString()} a bet.
         </p>
         <div className="mt-6 flex gap-2">
           {([5, 15] as const).map((m) => (
@@ -56,12 +59,13 @@ async function Results({ searchParams }: { searchParams: PageProps<"/signals/res
 
       <Section index="01" title="Paper portfolio">
         <div className="grid gap-px bg-line sm:grid-cols-4">
-          <Tile label="Total P&L" value={money(c.pts.at(-1)!.v)} cls={tone(c.pts.at(-1)!.v)}
-            note={`${pos.length} bets · ${money(pos.filter((x) => x.closed).reduce((s, x) => s + x.pnl, 0))} settled`} />
-          <Tile label="Worst drawdown" value={money(c.drawdown)} cls={tone(c.drawdown)} note={c.drawdown ? `bottom ${day(c.drawdownAt)}` : "none yet"} />
-          <Tile label="Tied up now" value={usd(c.openCapital)} note={`${pos.filter((x) => !x.closed).length} open bets`} />
-          <Tile label="Most tied up at once" value={usd(c.peakCapital)}
-            note={c.peakCapital ? `return on it ${pct(c.pts.at(-1)!.v, c.peakCapital)}` : ""} />
+          <Tile label="Return per bet" value={ret(c.pts.at(-1)!.v, pos.length * SIZE)} cls={tone(c.pts.at(-1)!.v)}
+            note={`average of ${pos.length} bets · ${money(c.pts.at(-1)!.v)} at $${SIZE.toLocaleString()} a bet`} />
+          <Tile label="Return on money needed" value={ret(c.pts.at(-1)!.v, c.peakCapital)} cls={tone(c.pts.at(-1)!.v)}
+            note={`needed: ${c.peakCapital / SIZE} bets' worth at once (${usd(c.peakCapital)} at $${SIZE.toLocaleString()} a bet)`} />
+          <Tile label="Worst drawdown" value={ret(c.drawdown, c.peakCapital)} cls={tone(c.drawdown)}
+            note={c.drawdown ? `of the money needed · bottom ${day(c.drawdownAt)} · ${money(c.drawdown)} at $${SIZE.toLocaleString()}` : "none yet"} />
+          <Tile label="Tied up now" value={`${c.openCapital / SIZE} bets`} note={`${usd(c.openCapital)} at $${SIZE.toLocaleString()} a bet`} />
         </div>
         <Equity pts={c.pts} />
         <p className="mt-2 text-xs text-muted">
@@ -125,7 +129,7 @@ function Equity({ pts }: { pts: { t: number; v: number }[] }) {
         points={pts.map((p) => `${x(p.t)},${y(p.v)}`).join(" ")} vectorEffect="non-scaling-stroke" />
       {pts.map((p, i) => (
         <circle key={i} cx={x(p.t)} cy={y(p.v)} r={10} fill="transparent">
-          <title>{`${day(p.t)}: ${money(p.v)}`}</title>
+          <title>{`${day(p.t)}: ${money(p.v)} at $${SIZE.toLocaleString()} a bet`}</title>
         </circle>
       ))}
     </svg>
@@ -140,7 +144,7 @@ function Groups({ rows, first }: { rows: Group[]; first: string }) {
         <tr className="border-b border-line">
           <th className="py-2 pr-3">{first}</th><th className="py-2 pr-3 text-right">Bets</th>
           <th className="py-2 pr-3 text-right">Won</th><th className="py-2 pr-3 text-right">Open</th>
-          <th className="py-2 pr-3 text-right">Per $1</th><th className="py-2 text-right">P&L</th>
+          <th className="py-2 pr-3 text-right">Return per bet</th><th className="py-2 text-right">At ${SIZE.toLocaleString()} a bet</th>
         </tr>
       </thead>
       <tbody>
@@ -150,8 +154,8 @@ function Groups({ rows, first }: { rows: Group[]; first: string }) {
             <td className="py-2 pr-3 text-right">{g.n}</td>
             <td className="py-2 pr-3 text-right">{g.resolved ? `${pct(g.wins, g.resolved)} of ${g.resolved}` : "—"}</td>
             <td className="py-2 pr-3 text-right">{g.open}</td>
-            <td className={`py-2 pr-3 text-right ${tone(g.pnl)}`}>{`${g.pnl < 0 ? "−" : "+"}${Math.abs(Math.round((100 * g.pnl) / (g.n * SIZE)))}¢`}</td>
-            <td className={`py-2 text-right font-medium ${tone(g.pnl)}`}>{money(g.pnl)}</td>
+            <td className={`py-2 pr-3 text-right font-medium ${tone(g.pnl)}`}>{ret(g.pnl, g.n * SIZE)}</td>
+            <td className={`py-2 text-right text-muted`}>{money(g.pnl)}</td>
           </tr>
         ))}
       </tbody>
@@ -171,7 +175,7 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
   if (!by.size) return null;
   return (
     <>
-      <h3 className="eyebrow mt-10 mb-2 text-muted">How fast the edge fades (average per $1,000 bet, worth now)</h3>
+      <h3 className="eyebrow mt-10 mb-2 text-muted">How fast the edge fades (average return per bet, worth now)</h3>
       <table className="w-full text-sm tabular">
         <thead className="eyebrow text-left text-muted">
           <tr className="border-b border-line">
@@ -186,7 +190,7 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
               <td className="py-2 pr-3 text-right">{rows.length}</td>
               {rows[0].map((_, i) => {
                 const avg = rows.reduce((s, r) => s + r[i], 0) / rows.length;
-                return <td key={i} className={`py-2 pr-3 text-right ${tone(avg)}`}>{money(avg)}</td>;
+                return <td key={i} className={`py-2 pr-3 text-right ${tone(avg)}`}>{ret(avg, SIZE)}</td>;
               })}
             </tr>
           ))}
@@ -212,7 +216,8 @@ function Decisions({ pings, live, entry, at }: {
   return (
     <div className="grid gap-px bg-line sm:grid-cols-3">
       {rows.map(([label, r]) => (
-        <Tile key={label} label={label} value={money(r.pnl)} cls={tone(r.pnl)} note={`${r.n} pings, $${SIZE.toLocaleString()} each, bought ${at} min after +1¢`} />
+        <Tile key={label} label={label} value={ret(r.pnl, r.n * SIZE)} cls={tone(r.pnl)}
+          note={`average of ${r.n} pings, bought ${at} min after +1¢ · ${money(r.pnl)} at $${SIZE.toLocaleString()} each`} />
       ))}
     </div>
   );
