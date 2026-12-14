@@ -21,8 +21,9 @@ async function Settings() {
   const watcher = user.isAdmin
     ? { beat: beat ? (JSON.parse(beat) as Heartbeat) : null, requested: Number(await getSetting("restart_request")) || null }
     : null;
+  const sql = await db();
   const people = user.isAdmin
-    ? ((await (await db())`select id, name, email, is_admin from sig_users order by id`) as Person[])
+    ? ((await sql`select id, name, email, is_admin from sig_users order by id`) as Person[])
     : [];
   return (
     <SettingsForms
