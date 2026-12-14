@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     if (user) {
       const status = m[1] as "approved" | "skipped";
       const first = await decide(Number(m[2]), user.id, status, "telegram");
-      text = first ? (status === "approved" ? "Approved: queued for your helper" : "Skipped") : "You already decided this one";
+      text = first ? (status === "approved" ? "Approved: buying $50" : "Skipped") : "You already decided this one";
       if (first) await markMessageDecided(Number(m[2]), user.id, status, user.name);
     }
     await telegram("answerCallbackQuery", { callback_query_id: q.id, text });

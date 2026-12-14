@@ -97,11 +97,15 @@ export async function decide(pingId: number, userId: number, status: Status, via
     select ${pingId}, ${userId}, ${status}, ${via} where exists (select 1 from sig_pings where id = ${pingId})
     on conflict (ping_id, user_id) do nothing
     returning ping_id`;
-  if (rows.length === 1 && status === "approved") {
-    // auto-buy: one buy per ping, whoever approves first; only pings that could be approved (buys, not held)
+  if (rows.length === 1 && status === "approved" && via === "telegram") {
+    // Telegram Approve = auto-buy: one buy per ping, whoever approves first; only approvable pings (buys, not held)
     await sql`insert into sig_orders (ping_id, status)
               select id, 'queued' from sig_pings where id = ${pingId} and kind = 'trade' and side = 'BUY' and hold is null
               on conflict do nothing`;
+  }
+  if (rows.length === 1 && status === "approved" && via === "website") {
+    // website Approve opens the pre-filled order in that browser: the helper mustn't open it again
+    await sql`update sig_decisions set done = now() where ping_id = ${pingId} and user_id = ${userId}`;
   }
   return rows.length === 1;
 }

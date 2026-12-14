@@ -8,13 +8,14 @@
  */
 export type Live = {
   price: number; closed: boolean; end: number | null; closedAt: number | null; liquidity: number | null; fee: number;
+  slug: string | null; // the market's own slug: /event/<event>/<slug> opens that market's order panel
 };
 
 const GAMMA = "https://gamma-api.polymarket.com/markets";
 const CHUNK = 40; // token ids are ~77 characters; this keeps each URL well under limits
 
 type Market = {
-  clobTokenIds?: string; outcomePrices?: string; closed?: boolean;
+  clobTokenIds?: string; outcomePrices?: string; closed?: boolean; slug?: string;
   endDate?: string; closedTime?: string; liquidityNum?: number;
   feesEnabled?: boolean; feeSchedule?: { rate?: number } | null; // not makerBaseFee/takerBaseFee: deprecated, never the rate
 };
@@ -50,13 +51,26 @@ export async function livePrices(tokenIds: string[]): Promise<{ prices: Record<s
         if (Number.isFinite(p))
           out[t] = { price: p, closed: !!m.closed, end: secs(m.endDate), closedAt: secs(m.closedTime),
             liquidity: Number.isFinite(m.liquidityNum) ? m.liquidityNum! : null,
-            fee: m.feesEnabled ? Number(m.feeSchedule?.rate ?? 0.05) || 0 : 0 }; // fees on, no schedule: assume the higher rate
+            fee: m.feesEnabled ? Number(m.feeSchedule?.rate ?? 0.05) || 0 : 0, // fees on, no schedule: assume the higher rate
+            slug: m.slug ?? null };
       });
     } catch {
       // malformed market: skip it
     }
   }
   return { prices: out, asOf: Date.now() / 1000 };
+}
+
+export const ORDER_USD = 50;
+
+/**
+ * The link the website's Approve opens: that market's own page with the outcome and amount in the #bluerings fragment,
+ * which the Blue Rings Chrome extension (extension/ in Polymarket-Tools) reads to select the outcome and type the
+ * amount; you click Buy. Without the market's slug the event page can't say which market, so no pre-fill.
+ */
+export function orderUrl(url: string, outcome: string | null, live: Live | undefined) {
+  if (!live?.slug || !outcome || !/^https:\/\/polymarket\.com\/event\/[^/?#]+$/.test(url)) return url;
+  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${ORDER_USD}`;
 }
 
 /** Is a ping still worth acting on, and if not, why. Also what $1,000 bought at the ping (+1¢ cost) is worth now. */
