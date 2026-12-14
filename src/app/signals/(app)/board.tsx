@@ -56,6 +56,25 @@ function context(p: Seen): string[] {
   return out;
 }
 
+const LONGSHOT = 0.1, MAX_END_DAYS = 30, NO_ROOM = 0.99;
+
+/**
+ * Why a buy ping can't be approved right now, checked each time the page loads, or null if it passes everything:
+ * today's rules (also for pings sent before a rule existed) plus whether it's still worth buying. Waiting shows only
+ * pings that pass; the rest go to Missed with this reason. Crypto/sports comes from the watcher's stored hold.
+ */
+function notNow(p: Seen): string | null {
+  if (p.late || p.kind !== "trade" || p.side !== "BUY" || p.price === null) return p.late;
+  if (p.nthWallet > 1) return "Repeat add: only the first buy is approvable";
+  if (p.price <= LONGSHOT) return "10¢ or less";
+  const l = p.live;
+  if (l?.end && l.end < p.nowS) return "Past its end date";
+  if (l?.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
+  if (l && l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
+  if (p.holds === null) return `${p.wallets} has sold out`;
+  return null;
+}
+
 function cents(x: number) {
   return `${(x * 100).toFixed(1)}¢`;
 }
@@ -109,7 +128,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
     count.set(p.tokenId, a).set(`${p.wallets}|${p.tokenId}`, w);
     nth.set(p.id, [a, w]);
   }
-  const pings: Seen[] = raw.map((p) => {
+  const pings: Seen[] = raw.map((p): Seen => {
     const l = p.tokenId ? live[p.tokenId] : undefined;
     const [a, w] = nth.get(p.id) ?? [1, 1];
     const key = `${p.wallets}|${p.tokenId}`;
@@ -117,7 +136,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       ...p, ...assess(p, l, nowS), now: l?.price ?? null, research: research[p.conditionId ?? p.url], researchOn, delayed: delayed[p.id] ?? {}, live: l, nth: a, nthWallet: w, nowS,
       holds: held[key] ?? (p.wallets && read.includes(p.wallets) ? null : undefined),
     };
-  });
+  }).map((p) => ({ ...p, late: notNow(p) }));
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Waiting");
   useEffect(() => {
