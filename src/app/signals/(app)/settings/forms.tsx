@@ -8,6 +8,7 @@ import {
   createKeyAction,
   inviteAction,
   macCodeAction,
+  makeOwnerAction,
   restartWatcherAction,
   saveBotAction,
   savePushoverAppAction,
@@ -45,13 +46,16 @@ function Block({ index, title, children }: { index: string; title: string; child
   );
 }
 
+export type Person = { id: number; name: string; email: string; is_admin: boolean };
+
 type Watcher = { beat: Heartbeat | null; requested: number | null } | null;
 
 const at = (s: number) => new Date(s * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 
-export function SettingsForms({ user, bot, pushoverApp, keys, watcher }: {
-  user: User; bot: boolean; pushoverApp: boolean; keys: Key[]; watcher: Watcher;
+export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people }: {
+  user: User; bot: boolean; pushoverApp: boolean; keys: Key[]; watcher: Watcher; people: Person[];
 }) {
+  const [owner, makeOwner, ownerPending] = useActionState(makeOwnerAction, initial);
   const [restart, sendRestart, restartPending] = useActionState(restartWatcherAction, initial);
   const [tg, linkTg, tgPending] = useActionState(linkTelegramAction, initial);
   const [test, sendTest, testPending] = useActionState(testPingAction, initial);
@@ -226,6 +230,26 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher }: {
             </form>
             {inv.secret && <a className="mt-3 block break-all text-blue underline" href={inv.secret}>{inv.secret}</a>}
             <Note s={inv} />
+          </Block>
+
+          <Block index="07 / Owner" title="People">
+            <p>Owners can do everything on this page, including updating the watcher.</p>
+            <ul className="mt-4 divide-y divide-line border-y border-line">
+              {people.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <span><b className="text-ink">{p.name}</b> <span className="text-muted">{p.email}</span></span>
+                  {p.is_admin ? (
+                    <span className="eyebrow text-blue">Owner</span>
+                  ) : (
+                    <form action={makeOwner}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <button className={outline} disabled={ownerPending}>Make owner</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Note s={owner} />
           </Block>
 
           <Block index="08 / Owner" title="Pushover app (optional)">
