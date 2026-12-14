@@ -1,0 +1,44 @@
+/**
+ * Auto-buy. Approving a ping queues one $50 buy (sig_orders, one row per ping, whoever approved). Watcher heartbeats
+ * get the queue back; a watcher with the Polymarket key claims an order here ("sending") before it buys, so two
+ * computers can never buy the same ping, then reports the fill ("filled") or why it didn't ("failed"). Both of you
+ * get a Telegram note either way.
+ */
+import { db } from "@/lib/signals/db";
+import { keyOwner } from "@/lib/signals/keys";
+import { telegramAll } from "@/lib/signals/phone";
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const text = (v: unknown, n: number) => (typeof v === "string" && v ? v.slice(0, n) : null);
+const cents = (p: number) => `${(p * 100).toFixed(1)}¢`;
+
+export async function POST(request: Request) {
+  if (!(await keyOwner(request, "watcher"))) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const pingId = num(b.ping_id);
+  if (pingId === null) return Response.json({ error: "ping_id required" }, { status: 400 });
+  const sql = await db();
+
+  if (b.status === "sending") {
+    const won = await sql`update sig_orders set status = 'sending', updated = now()
+                          where ping_id = ${pingId} and status = 'queued' returning ping_id`;
+    return Response.json({ ok: won.length === 1 });
+  }
+  if (b.status !== "filled" && b.status !== "failed") return Response.json({ error: "bad status" }, { status: 400 });
+  const [usd, shares] = [num(b.usd), num(b.shares)];
+  const rows = (await sql`
+    update sig_orders o set status = ${b.status}, usd = ${usd}, shares = ${shares}, order_id = ${text(b.order_id, 100)},
+      error = ${text(b.error, 300)}, updated = now()
+    from sig_pings p where o.ping_id = ${pingId} and o.status = 'sending' and p.id = o.ping_id
+    returning p.title, p.outcome, p.url`) as { title: string | null; outcome: string | null; url: string }[];
+  const p = rows[0];
+  if (p) {
+    const what = `${p.outcome ?? "?"} · ${p.title ?? ""}`.trim();
+    await telegramAll(b.status === "filled"
+      ? usd && shares
+        ? `💸 Bought $${usd.toFixed(2)} of ${what} at ${cents(usd / shares)} (${shares.toFixed(1)} shares)\n${p.url}`
+        : `💸 Order sent for ${what}: Polymarket is still matching it, check the position.\n${p.url}`
+      : `⚠️ Didn't buy ${what}: ${text(b.error, 300) ?? "unknown error"}\n${p.url}`);
+  }
+  return Response.json({ ok: !!p });
+}

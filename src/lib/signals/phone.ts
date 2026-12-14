@@ -60,6 +60,18 @@ export function buttons(pingId: number) {
   };
 }
 
+/** A plain message to everyone who linked Telegram (auto-buy notes). Failures are logged, never thrown. */
+export async function telegramAll(text: string) {
+  if (!(await telegramConfigured())) return;
+  const sql = await db();
+  const users = (await sql`select telegram_chat_id from sig_users where telegram_chat_id is not null`) as {
+    telegram_chat_id: string;
+  }[];
+  await Promise.all(users.map((u) =>
+    telegram("sendMessage", { chat_id: u.telegram_chat_id, text: text.slice(0, 4000), link_preview_options: { is_disabled: true } })
+      .catch((err) => console.error("telegram send failed", err))));
+}
+
 /** Sends a new ping to everyone who linked a phone. Failures are logged, never thrown: the ping is stored either way. */
 export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons" | "hold" | "side">) {
   const sql = await db();
