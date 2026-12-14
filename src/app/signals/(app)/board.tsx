@@ -7,7 +7,8 @@ import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
 import { assess, copyPnl, COPY_USD, DELAYS, type Delayed, type Live } from "@/lib/signals/prices";
-import { decideAction } from "../actions";
+import { TAKE } from "@/lib/signals/research-take";
+import { decideAction, researchAction } from "../actions";
 
 const REFRESH_MS = 10_000;
 const TABS = ["Waiting", "Missed", "Approved", "Skipped", "Good", "Bad", "All"] as const;
@@ -27,6 +28,7 @@ function when(ts: number) {
 }
 
 type Seen = Ping & ReturnType<typeof assess> & {
+  research?: Research; researchOn: boolean;
   now: number | null; delayed: Delayed; live?: Live;
   nth: number; nthWallet: number; // this is the nth buy ping on this outcome (any wallet / this wallet)
   holds?: Held | null; // the wallet's position now: null = it no longer holds any; undefined = unknown
@@ -92,9 +94,12 @@ function matches(p: Seen, tab: Tab) {
   return true;
 }
 
-export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone }: {
+export type Research = { id: number; status: "working" | "done" | "failed"; take: string | null; line: string | null };
+
+export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn }: {
   pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>;
   held: Record<string, Held>; read: string[]; nowS: number; name: string; phone: boolean;
+  research: Record<string, Research>; researchOn: boolean;
 }) {
   const count = new Map<string, number>();
   const nth = new Map<number, [number, number]>();
@@ -109,7 +114,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
     const [a, w] = nth.get(p.id) ?? [1, 1];
     const key = `${p.wallets}|${p.tokenId}`;
     return {
-      ...p, ...assess(p, l, nowS), now: l?.price ?? null, delayed: delayed[p.id] ?? {}, live: l, nth: a, nthWallet: w, nowS,
+      ...p, ...assess(p, l, nowS), now: l?.price ?? null, research: research[p.conditionId ?? p.url], researchOn, delayed: delayed[p.id] ?? {}, live: l, nth: a, nthWallet: w, nowS,
       holds: held[key] ?? (p.wallets && read.includes(p.wallets) ? null : undefined),
     };
   });
@@ -219,6 +224,7 @@ function Row({ p }: { p: Seen }) {
           ) : null;
         })()}
         {context(p).length > 0 && <p className="mt-2 text-sm text-ink-2">{context(p).join(" · ")}</p>}
+        <ResearchLine p={p} />
         {p.reasons.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-sm">
             {p.reasons.map(([sign, text], i) => (
@@ -273,5 +279,28 @@ function IfBought({ p }: { p: Seen }) {
       </table>
       <p className="mt-2 text-xs text-muted">Worth now at {cents(p.now!)}, after 1¢ cost</p>
     </div>
+  );
+}
+
+/** "Research: <take>" linking to the brief, or a button to research this market. */
+function ResearchLine({ p }: { p: Seen }) {
+  const r = p.research;
+  if (r?.status === "working") return <p className="mt-2 text-sm text-muted">Research: looking into it…</p>;
+  if (r?.status === "done") {
+    const t = TAKE[r.take ?? "unclear"];
+    return (
+      <Link href={`/signals/research#r${r.id}`} className="mt-2 flex items-center gap-2 text-sm hover:text-blue">
+        <span className={`eyebrow shrink-0 rounded-full px-2 py-0.5 ${t.cls}`}>Research</span>
+        <span className="min-w-0 truncate">{r.line ?? t.label}</span>
+      </Link>
+    );
+  }
+  if (!p.researchOn) return null;
+  return (
+    <form action={researchAction.bind(null, p.id)} className="mt-2">
+      <button className="text-sm text-blue underline-offset-4 hover:underline">
+        {r?.status === "failed" ? "Research failed · try again" : "Research this"}
+      </button>
+    </form>
   );
 }
