@@ -134,7 +134,7 @@ export async function markMessageDecided(pingId: number, userId: number, status:
     where m.ping_id = ${pingId} and m.user_id = ${userId}`) as Record<string, unknown>[];
   const m = rows[0];
   if (!m) return;
-  const verdict = status === "approved" ? `✅ Approved by ${who}: queued for your helper` : `Skipped by ${who}`;
+  const verdict = status === "approved" ? `✅ Approved by ${who}` : `Skipped by ${who}`;
   await telegram("editMessageText", {
     chat_id: m.chat_id,
     message_id: m.message_id,

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
-import { assess, copyPnl, COPY_USD, DELAYS, type Delayed, type Live } from "@/lib/signals/prices";
+import { assess, copyPnl, COPY_USD, DELAYS, orderUrl, type Delayed, type Live } from "@/lib/signals/prices";
 import { TAKE } from "@/lib/signals/research-take";
 import { decideAction, researchAction } from "../actions";
 
@@ -166,7 +166,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       <Section id="queue" index="02" eyebrow="Approved by you" title="Your queue">
         <div className="bg-blue p-6 text-white sm:p-8">
           {queue.length === 0 ? (
-            <p className="text-white/80">Nothing approved yet. Approve a ping here or on Telegram and your helper opens it on your computer.</p>
+            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and $50; you click Buy. Approve on Telegram to auto-buy $50.</p>
           ) : (
             queue.map((p) => (
               <div key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-white/20 py-3 last:border-0">
@@ -239,7 +239,9 @@ function Row({ p }: { p: Seen }) {
       {p.status === null && !grey && (
         <div className="flex items-start gap-2">
           <form action={decideAction.bind(null, p.id, "approved")}>
-            <button className="rounded-full bg-blue px-5 py-2 text-sm font-medium text-white hover:bg-blue-deep">Approve</button>
+            {/* opens the order, pre-filled by the extension, in the same click (a later window.open would be blocked) */}
+            <button className="rounded-full bg-blue px-5 py-2 text-sm font-medium text-white hover:bg-blue-deep"
+              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live), "_blank", "noopener")}>Approve</button>
           </form>
           <form action={decideAction.bind(null, p.id, "skipped")}>
             <button className="rounded-full border border-line px-5 py-2 text-sm hover:border-ink">Skip</button>
