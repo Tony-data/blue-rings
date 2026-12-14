@@ -264,7 +264,7 @@ function IfBought({ p }: { p: Seen }) {
       <table className="w-full tabular">
         <tbody>
           {rows.map(([label, price]) => {
-            const v = price === undefined ? null : copyPnl(price, p.now!);
+            const v = price === undefined ? null : copyPnl(price, p.now!, p.live?.fee ?? 0);
             return (
               <tr key={label}>
                 <td className="py-0.5 pr-3 text-muted">{label}</td>
@@ -277,7 +277,7 @@ function IfBought({ p }: { p: Seen }) {
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-muted">Worth now at {cents(p.now!)}, after 1¢ cost</p>
+      <p className="mt-2 text-xs text-muted">Worth now at {cents(p.now!)}, after 1¢ cost{p.live?.fee ? ` and a ${Math.round(p.live.fee * 100)}% taker fee` : ""}</p>
     </div>
   );
 }

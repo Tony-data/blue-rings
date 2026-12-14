@@ -2,8 +2,13 @@
  * Current price of each outcome token, from Polymarket's public Gamma API: the live price for open markets, the
  * payout (1 or 0) for resolved ones. Used to show what a ping would have made and whether it's too late to act on.
  */
-/** end: when the market is due to end; closedAt: when it closed; times in seconds. liquidity in $. */
-export type Live = { price: number; closed: boolean; end: number | null; closedAt: number | null; liquidity: number | null };
+/**
+ * end: when the market is due to end; closedAt: when it closed; times in seconds. liquidity in $. fee: the taker fee
+ * rate a buyer pays (0 when the market has fees off), from Gamma's feeSchedule (docs.polymarket.com/trading/fees).
+ */
+export type Live = {
+  price: number; closed: boolean; end: number | null; closedAt: number | null; liquidity: number | null; fee: number;
+};
 
 const GAMMA = "https://gamma-api.polymarket.com/markets";
 const CHUNK = 40; // token ids are ~77 characters; this keeps each URL well under limits
@@ -11,6 +16,7 @@ const CHUNK = 40; // token ids are ~77 characters; this keeps each URL well unde
 type Market = {
   clobTokenIds?: string; outcomePrices?: string; closed?: boolean;
   endDate?: string; closedTime?: string; liquidityNum?: number;
+  feesEnabled?: boolean; feeSchedule?: { rate?: number } | null; // not makerBaseFee/takerBaseFee: deprecated, never the rate
 };
 
 const secs = (s?: string) => {
@@ -43,7 +49,8 @@ export async function livePrices(tokenIds: string[]): Promise<{ prices: Record<s
         const p = Number(prices[i]);
         if (Number.isFinite(p))
           out[t] = { price: p, closed: !!m.closed, end: secs(m.endDate), closedAt: secs(m.closedTime),
-            liquidity: Number.isFinite(m.liquidityNum) ? m.liquidityNum! : null };
+            liquidity: Number.isFinite(m.liquidityNum) ? m.liquidityNum! : null,
+            fee: m.feesEnabled ? Number(m.feeSchedule?.rate ?? 0.05) || 0 : 0 }; // fees on, no schedule: assume the higher rate
       });
     } catch {
       // malformed market: skip it
@@ -65,7 +72,7 @@ export function assess(
 ): { late: string | null; pnl: number | null; entry: number | null } {
   const buy = p.side === "BUY" && p.price !== null;
   const entry = buy ? Math.min(p.price! + COST, 0.99) : null;
-  const pnl = entry !== null && live ? COPY_USD * (live.price / entry - 1) : null;
+  const pnl = entry !== null && live ? copyPnl(p.price!, live.price, live.fee) : null;
   let late: string | null = null;
   if (!buy) late = p.side === "SELL" ? "A sell: nothing to copy" : null;
   else if (live?.closed) late = "Market has closed";
@@ -82,7 +89,11 @@ export function assess(
 export const DELAYS = [1, 5, 15] as const;
 export type Delayed = Partial<Record<(typeof DELAYS)[number], number>>;
 
-/** What $1,000 bought at `price` (+1¢ cost) is worth at `now`. */
-export function copyPnl(price: number, now: number) {
-  return COPY_USD * (now / Math.min(price + COST, 0.99) - 1);
+/**
+ * What $1,000 bought at `price` (+1¢ cost) is worth at `now`, after Polymarket's taker fee on the buy: shares x rate x
+ * p x (1 - p), which for $1,000 is $1,000 x rate x (1 - p). Holding to the end and redeeming pays no fee.
+ */
+export function copyPnl(price: number, now: number, fee = 0) {
+  const entry = Math.min(price + COST, 0.99);
+  return COPY_USD * (now / entry - 1 - fee * (1 - entry));
 }

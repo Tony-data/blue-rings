@@ -44,7 +44,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/signals/res
         <h1 className="display mt-3 text-[clamp(2.75rem,6vw,5rem)] leading-none">Results</h1>
         <p className="display mt-4 max-w-2xl text-xl text-blue">
           If we had taken every ping today&apos;s rules let us approve: ${SIZE.toLocaleString()} each, bought {at} minutes
-          after the ping at the real price then, +1¢ cost. Returns are a % of what you bet, so they hold for any bet
+          after the ping at the real price then, +1¢ cost and Polymarket&apos;s taker fee. Returns are a % of what you bet, so they hold for any bet
           size; $ figures are at ${SIZE.toLocaleString()} a bet.
         </p>
         <div className="mt-6 flex gap-2">
@@ -167,9 +167,9 @@ function Groups({ rows, first }: { rows: Group[]; first: string }) {
 function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number, Partial<Record<number, number>>>; live: Record<string, Live> }) {
   const by = new Map<string, number[][]>();
   for (const p of paper) {
-    const d = delayed[p.id], now = live[p.tokenId!]?.price;
-    if (!d || now === undefined || DELAYS.some((m) => d[m] === undefined)) continue;
-    const row = DELAYS.map((m) => copyPnl(d[m]!, now));
+    const d = delayed[p.id], l = live[p.tokenId!];
+    if (!d || !l || DELAYS.some((m) => d[m] === undefined)) continue;
+    const row = DELAYS.map((m) => copyPnl(d[m]!, l.price, l.fee));
     by.set(p.wallets ?? "?", [...(by.get(p.wallets ?? "?") ?? []), row]);
   }
   if (!by.size) return null;
@@ -206,7 +206,7 @@ function Decisions({ pings, live, entry, at }: {
 }) {
   const sum = (f: (p: Ping) => boolean) => {
     const xs = pings.filter((p) => f(p) && live[p.tokenId!] && entry(p) !== undefined);
-    return { n: xs.length, pnl: xs.reduce((s, p) => s + copyPnl(entry(p)!, live[p.tokenId!].price), 0) };
+    return { n: xs.length, pnl: xs.reduce((s, p) => s + copyPnl(entry(p)!, live[p.tokenId!].price, live[p.tokenId!].fee), 0) };
   };
   const rows: [string, { n: number; pnl: number }][] = [
     ["You approved", sum((p) => p.status === "approved")],
