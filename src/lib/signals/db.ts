@@ -84,6 +84,13 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`alter table sig_pings add column if not exists hold text`,
     // the price 1, 5 and 15 minutes after the ping, saved once read: Polymarket drops 1-minute prices after ~7 days
     sql`alter table sig_pings add column if not exists delayed jsonb`,
+    // two watchers (Mac + backup PC) send the same pings: source ids are a 48-bit hash of the trade, and `dedupe`
+    // (kind|token|side|trade time|wallets) is unique, so the second copy of a ping is dropped, not stored or sent
+    sql`alter table sig_pings alter column source_id type bigint`,
+    sql`alter table sig_pings add column if not exists dedupe text`,
+    sql`update sig_pings set dedupe = concat_ws('|', kind, coalesce(token_id, ''), coalesce(side, ''), trade_ts, coalesce(wallets, ''))
+        where dedupe is null and id in (select min(id) from sig_pings group by kind, token_id, side, trade_ts, wallets)`,
+    sql`create unique index if not exists sig_pings_dedupe on sig_pings (dedupe)`,
     sql`create table if not exists sig_decisions (
       ping_id int not null references sig_pings(id) on delete cascade,
       user_id int not null references sig_users(id) on delete cascade,

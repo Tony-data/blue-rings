@@ -4,11 +4,16 @@
 import { currentUser } from "@/lib/signals/auth";
 import { getSetting, setSetting } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
+import { maybeSendReport } from "@/lib/signals/report";
+import { after } from "next/server";
 
 export type Heartbeat = {
   at: number; ago: number | null; error: string | null; wallets: number;
   version: string | null; started: number | null; updateError: string | null; // running commit, start, last update failure
+  host: string | null; // which computer: Tony's Mac or Ando's backup PC
 };
+/** The latest heartbeat from each watcher, by host; ones silent for a week are dropped. */
+export type Watchers = Record<string, Heartbeat>;
 
 const text = (v: unknown, n: number) => (typeof v === "string" && v ? v.slice(0, n) : null);
 
@@ -30,8 +35,15 @@ export async function POST(request: Request) {
     version: text(b.version, 20),
     started: num(b.started),
     updateError: text(b.update_error, 300),
+    host: text(b.host, 60),
   };
+  // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watchers" keeps each one
   await setSetting("heartbeat", JSON.stringify(beat));
+  const all: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
+  all[beat.host ?? "watcher"] = beat;
+  for (const [h, w] of Object.entries(all)) if (beat.at - w.at > 7 * 86_400) delete all[h];
+  await setSetting("watchers", JSON.stringify(all));
+  after(() => maybeSendReport().catch((err) => console.error("daily report failed", err))); // 11pm Sydney
   // an owner pressed "Update & restart watcher": the Mac acts on a request newer than its own start
   return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null });
 }

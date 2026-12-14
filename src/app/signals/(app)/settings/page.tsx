@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { db, getSetting } from "@/lib/signals/db";
 import { listKeys } from "@/lib/signals/keys";
-import type { Heartbeat } from "@/app/api/signals/heartbeat/route";
+import type { Watchers } from "@/app/api/signals/heartbeat/route";
 import { pushoverToken, telegramConfigured } from "@/lib/signals/phone";
 import { SettingsForms, type Person } from "./forms";
 
@@ -14,12 +14,19 @@ export default function SettingsPage() {
   );
 }
 
+/** A watcher that checked in within the last minute. Outside render, where reading the clock is fine. */
+function isLive(at: number) {
+  return Date.now() / 1000 - at < 60;
+}
+
 async function Settings() {
   const user = await requireUser();
   const keys = await listKeys(user.id);
-  const beat = user.isAdmin ? await getSetting("heartbeat") : null;
+  const all = user.isAdmin ? await getSetting("watchers") : null;
   const watcher = user.isAdmin
-    ? { beat: beat ? (JSON.parse(beat) as Heartbeat) : null, requested: Number(await getSetting("restart_request")) || null }
+    ? { beats: Object.values(all ? (JSON.parse(all) as Watchers) : {}).sort((a, b) => b.at - a.at)
+        .map((b) => ({ ...b, live: isLive(b.at) })),
+        requested: Number(await getSetting("restart_request")) || null }
     : null;
   const sql = await db();
   const people = user.isAdmin

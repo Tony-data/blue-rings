@@ -39,7 +39,7 @@ export type Ping = {
 
 type Row = Record<string, unknown>;
 
-function toPing(r: Row): Ping {
+export function toPing(r: Row): Ping {
   return {
     id: r.id as number,
     tradeTs: Number(r.trade_ts),

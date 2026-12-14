@@ -1,4 +1,7 @@
-/** The Mac watcher posts each new ping here (Authorization: Bearer <watcher key>). Stored once; sent to phones if asked. */
+/**
+ * Each watcher (Tony's Mac, Ando's backup PC) posts its new pings here (Authorization: Bearer <watcher key>). Both see
+ * the same trades, so a ping is stored and sent once: whichever watcher posts it first; the other copy is a duplicate.
+ */
 import { after } from "next/server";
 import { db } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
@@ -52,21 +55,29 @@ export async function POST(request: Request) {
   const fillOk = typeof b.fill_ok === "number" || typeof b.fill_ok === "boolean" ? Boolean(b.fill_ok) : null;
 
   const sql = await db();
+  const [wallets, side, tokenId] = [str(b.wallets, 500), str(b.side, 10), str(b.token_id, 100)];
+  const dedupe = [kind, tokenId, side, tradeTs, wallets].map((x) => x ?? "").join("|");
+  // a backup watcher that was off may not know a wallet's earlier buy: hold repeat adds here too, as the Mac does
+  const repeat = kind === "trade" && side === "BUY" && tokenId && wallets && !str(b.hold, 200)
+    ? ((await sql`select 1 from sig_pings where kind = 'trade' and side = 'BUY' and token_id = ${tokenId}
+                  and wallets = ${wallets} and trade_ts < ${tradeTs} limit 1`) as unknown[]).length > 0
+    : false;
+  const hold = repeat ? "Adding to position: only the first buy per market is approvable" : str(b.hold, 200);
   const rows = (await sql`
     insert into sig_pings (source_id, trade_ts, kind, headline, body, url, wallets, side, outcome, title, price, usd,
-      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold)
-    values (${sourceId}, ${tradeTs}, ${kind}, ${headline}, ${body}, ${url}, ${str(b.wallets, 500)}, ${str(b.side, 10)},
-      ${str(b.outcome, 200)}, ${str(b.title, 500)}, ${num(b.price)}, ${num(b.usd)}, ${str(b.token_id, 100)},
+      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold, dedupe)
+    values (${sourceId}, ${tradeTs}, ${kind}, ${headline}, ${body}, ${url}, ${wallets}, ${side},
+      ${str(b.outcome, 200)}, ${str(b.title, 500)}, ${num(b.price)}, ${num(b.usd)}, ${tokenId},
       ${str(b.condition_id, 100)}, ${str(b.grade, 20)}, ${num(b.score)}, ${JSON.stringify(why)}::jsonb, ${num(b.price_now)},
-      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${str(b.hold, 200)})
-    on conflict (source_id) do nothing returning id`) as { id: number }[];
+      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${hold}, ${dedupe})
+    on conflict do nothing returning id`) as { id: number }[]; // a taken source_id or dedupe: already have it
 
   const id = rows[0]?.id;
-  if (id && autoResearch({ kind: kind as "trade", side: str(b.side, 10), hold: str(b.hold, 200) })) {
+  if (id && autoResearch({ kind: kind as "trade", side, hold })) {
     after(() => researchPing(id)); // after the response, so the watcher and the phone ping aren't held up
   }
   if (id && b.notify === true) {
-    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold: str(b.hold, 200), side: str(b.side, 10) });
+    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side });
     await sql`update sig_pings set notified = true where id = ${id}`;
   }
   return Response.json({ id: id ?? null, duplicate: !id });
