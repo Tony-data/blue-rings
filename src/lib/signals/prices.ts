@@ -27,6 +27,7 @@ const secs = (s?: string) => {
 
 async function fetchChunk(ids: string[], closed: boolean): Promise<Market[]> {
   const q = new URLSearchParams(ids.map((id) => ["clob_token_ids", id]));
+  q.set("limit", String(2 * CHUNK)); // Gamma returns 20 markets unless told otherwise: half of every 40 went missing
   if (closed) q.set("closed", "true"); // Gamma leaves resolved markets out unless asked
   try {
     const res = await fetch(`${GAMMA}?${q}`, { next: { revalidate: 30 }, signal: AbortSignal.timeout(8_000) });
