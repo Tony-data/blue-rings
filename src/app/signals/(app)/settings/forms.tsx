@@ -48,7 +48,7 @@ function Block({ index, title, children }: { index: string; title: string; child
 
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
 
-type Watcher = { beat: Heartbeat | null; requested: number | null } | null;
+type Watcher = { beats: (Heartbeat & { live: boolean })[]; requested: number | null } | null;
 
 const at = (s: number) => new Date(s * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 
@@ -168,22 +168,29 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people }:
       {user.isAdmin && (
         <>
           <Block index="05 / Owner" title="Watcher">
-            {watcher?.beat?.version ? (
-              <p>
-                Running{" "}
-                <a className="text-blue underline" target="_blank" rel="noreferrer"
-                  href={`https://github.com/Tony-data/Polymarket-Tools/commit/${watcher.beat.version}`}>{watcher.beat.version}</a>
-                {watcher.beat.started && <>, started {at(watcher.beat.started)}</>}.
-              </p>
-            ) : (
-              <p>The watcher hasn&apos;t reported its version yet: Tony runs <code>scripts/signals-service.sh install</code> once to turn this on.</p>
+            {!watcher?.beats.length && (
+              <p>No watcher has reported its version yet: run the service install once on each computer to turn this on.</p>
             )}
-            {watcher?.requested && (!watcher.beat?.started || watcher.requested > watcher.beat.started) && !watcher.beat?.updateError && (
-              <p className="mt-2 text-muted">Restart requested {at(watcher.requested)}: waiting for the Mac.</p>
-            )}
-            {watcher?.beat?.updateError && <p className="mt-2 text-[#B3261E]">Last update failed: {watcher.beat.updateError}</p>}
+            {watcher?.beats.map((b) => (
+              <div key={b.host ?? "watcher"} className="mt-2">
+                <p>
+                  <b>{b.host ?? "Watcher"}</b>{" "}
+                  <span className={b.live ? "text-blue" : "text-[#B3261E]"}>
+                    {b.live ? "live" : `last seen ${at(b.at)}`}
+                  </span>
+                  {b.version && <>{" · running "}
+                    <a className="text-blue underline" target="_blank" rel="noreferrer"
+                      href={`https://github.com/Tony-data/Polymarket-Tools/commit/${b.version}`}>{b.version}</a></>}
+                  {b.started && <>, started {at(b.started)}</>}
+                </p>
+                {watcher.requested && (!b.started || watcher.requested > b.started) && !b.updateError && (
+                  <p className="text-muted">Restart requested {at(watcher.requested)}: waiting for this computer.</p>
+                )}
+                {b.updateError && <p className="text-[#B3261E]">Last update failed: {b.updateError}</p>}
+              </div>
+            ))}
             <p className="mt-3 text-sm text-muted">
-              Pulls the latest Polymarket-Tools <b>main</b> on the Mac, checks it (it starts, tests pass) and restarts on it.
+              Pulls the latest Polymarket-Tools <b>main</b> on every watcher, checks it (it starts, tests pass) and restarts on it.
               If the check fails it stays on the code it was running.
             </p>
             <form action={sendRestart} className="mt-4">
