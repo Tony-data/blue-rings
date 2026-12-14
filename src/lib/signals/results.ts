@@ -1,13 +1,14 @@
 /**
  * The paper portfolio: every ping we'd have been allowed to approve under today's rules (a wallet's first buy per
- * outcome, over 10¢), as $1,000 bought at the ping price +2¢ (1¢ cost, 1¢ for acting a minute late), held to the end.
+ * outcome, over 10¢), as $1,000 bought at the real price 5 or 15 minutes after the ping +1¢ cost, held to the end.
+ * Never at the ping price: nobody buys that fast.
  * Same method as the research holdout (D:\pmt-research\backtest\SWEEP.md), but forward-only: real pings, no hindsight.
  */
 import type { Ping } from "./pings";
 import type { Live } from "./prices";
 
 export const SIZE = 1000;
-const HAIRCUT = 0.02;
+const COST = 0.01;
 const LONGSHOT = 0.1;
 
 export type Position = {
@@ -27,16 +28,17 @@ export function paperPings(pings: Ping[]): Ping[] {
     const k = `${p.wallets}|${p.tokenId}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    if (p.price > LONGSHOT && p.price + HAIRCUT < 0.99) out.push(p);
+    if (p.price > LONGSHOT) out.push(p);
   }
   return out;
 }
 
-export function positions(pings: Ping[], live: Record<string, Live>): Position[] {
+/** `entryPx`: the price we'd really have bought at; a ping without one (too new, or no price saved) isn't counted. */
+export function positions(pings: Ping[], live: Record<string, Live>, entryPx: (p: Ping) => number | undefined): Position[] {
   return pings.flatMap((p) => {
-    const l = live[p.tokenId!];
-    if (!l) return [];
-    const entry = p.price! + HAIRCUT;
+    const l = live[p.tokenId!], px = entryPx(p);
+    if (!l || px === undefined || px + COST >= 0.99) return [];
+    const entry = px + COST;
     return [{ p, entry, exit: l.price, pnl: SIZE * (l.price / entry - 1), closed: l.closed, closedAt: l.closedAt,
       wallet: p.wallets ?? "?", band: band(p.price!) }];
   });
@@ -93,7 +95,9 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("results.ts")) {
   const taken = paperPings([mk(1, "a", "x", 0.3, 1), mk(2, "a", "x", 0.4, 2), mk(3, "b", "x", 0.3, 3), mk(4, "a", "y", 0.05, 4)]);
   console.assert(taken.map((p) => p.id).join() === "1,3", "first per wallet+outcome, no longshots");
   const L = (price: number, closed: boolean, closedAt: number | null): Live => ({ price, closed, closedAt, end: null, liquidity: null });
-  const pos = positions([mk(1, "a", "x", 0.48, 1), mk(2, "a", "y", 0.48, 2)], { x: L(1, true, 10), y: L(0, true, 20) });
+  const pos = positions([mk(1, "a", "x", 0.4, 1), mk(2, "a", "y", 0.4, 2), mk(3, "a", "z", 0.4, 3)],
+    { x: L(1, true, 10), y: L(0, true, 20), z: L(1, false, null) }, (p) => (p.id === 3 ? undefined : 0.49));
+  console.assert(pos.length === 2, "a ping without an entry price is not counted");
   const c = curve(pos, 30);
   console.assert(c.pts.map((p) => p.v).join() === "0,1000,0,0" && c.drawdown === -1000 && c.peakCapital === 2000, JSON.stringify(c));
   console.log("results self-check done");
