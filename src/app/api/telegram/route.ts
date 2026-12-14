@@ -5,7 +5,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/signals/db";
 import { sha256 } from "@/lib/signals/crypto";
-import { decide } from "@/lib/signals/pings";
+import { decide, whyNotNow } from "@/lib/signals/pings";
 import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
 
 type Update = {
@@ -51,6 +51,13 @@ export async function POST(request: Request) {
     let text = "This chat isn't linked to a Signals account.";
     if (user) {
       const status = m[1] as "approved" | "skipped";
+      const why = status === "approved" ? await whyNotNow(Number(m[2])) : null;
+      if (why) {
+        // fails a Waiting check now (sold out, moved, past its end…): no decision, no buy; the ping stays in Missed
+        await markMessageDecided(Number(m[2]), user.id, status, user.name, `⛔ Not bought: ${why}`);
+        await telegram("answerCallbackQuery", { callback_query_id: q.id, text: `Not bought: ${why}`.slice(0, 200) });
+        return Response.json({ ok: true });
+      }
       const first = await decide(Number(m[2]), user.id, status, "telegram");
       text = first ? (status === "approved" ? "Approved: buying $50" : "Skipped") : "You already decided this one";
       if (first) await markMessageDecided(Number(m[2]), user.id, status, user.name);

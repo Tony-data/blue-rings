@@ -34,7 +34,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     note: "Held pings show on the board but have no Approve button and don't buzz phones.",
     rows: [
       ["Only a wallet's first buy ping in each market (outcome) can be approved.", "watch.py · held()"],
-      ["Waiting shows only pings that pass every check when you look: first buy, over 10¢, ends within 30 days and not past its end, under 99¢, within 5¢ of the ping, under a day old, and the wallet still holds. The rest move to Missed with the reason.", "board.tsx · notNow()"],
+      ["Waiting shows only pings that pass every check when you look: first buy, over 10¢, ends within 30 days and not past its end, under 99¢, within 5¢ of the ping, under a day old, and the wallet still holds. The rest move to Missed with the reason, and tapping Approve on Telegram refuses them (\"Not bought: …\") instead of buying.", "prices.ts · notNow()"],
       ["Held: Adding to position, the same wallet buying more of an outcome it already pinged.", "watch.py · held()"],
       ["Held: Longshot, a buy at 10¢ or less.", "rules.py · longshot = 0.10"],
       ["\"N wallets agree\" pings buzz phones but can't be approved: same bet as the earlier pings.", "watch.py · CLUSTER_HOLD"],

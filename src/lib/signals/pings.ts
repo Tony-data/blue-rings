@@ -1,6 +1,7 @@
 /** Pings (wallet trades and fast moves) and each person's own decision on them. */
 import { db } from "./db";
-import type { Delayed } from "./prices";
+import { positions } from "./positions";
+import { assess, livePrices, notNow, type Delayed } from "./prices";
 
 export type Reason = [sign: "+" | "-" | "", text: string];
 export type Status = "approved" | "skipped";
@@ -127,4 +128,19 @@ export async function markDone(userId: number, pingId: number): Promise<boolean>
     update sig_decisions set done = now()
     where user_id = ${userId} and ping_id = ${pingId} and status = 'approved' and done is null returning ping_id`;
   return rows.length === 1;
+}
+
+/** Telegram Approve runs the same checks as the Waiting tab, at the moment of the tap: why not to buy, or null. */
+export async function whyNotNow(pingId: number): Promise<string | null> {
+  const p = await pingById(pingId);
+  if (!p) return "Ping not found";
+  if (p.hold) return p.hold;
+  if (p.kind !== "trade" || p.side !== "BUY" || !p.tokenId) return "Not a buy: nothing to copy";
+  const sql = await db();
+  const [{ n }] = (await sql`select count(*)::int as n from sig_pings where kind = 'trade' and side = 'BUY'
+                             and token_id = ${p.tokenId} and wallets = ${p.wallets} and id <= ${p.id}`) as { n: number }[];
+  const [{ prices, asOf }, { held, read }] = await Promise.all([livePrices([p.tokenId]), positions(p.wallets ? [p.wallets] : [])]);
+  const live = prices[p.tokenId];
+  const holds = held[`${p.wallets}|${p.tokenId}`] ?? (p.wallets && read.includes(p.wallets) ? null : undefined);
+  return notNow({ ...p, ...assess(p, live, asOf), nowS: asOf, nthWallet: n, live, holds });
 }

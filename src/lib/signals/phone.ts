@@ -125,7 +125,7 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
 }
 
 /** After a decision (from anywhere), update that person's Telegram message so it can't be tapped again. */
-export async function markMessageDecided(pingId: number, userId: number, status: string, who: string) {
+export async function markMessageDecided(pingId: number, userId: number, status: string, who: string, note?: string) {
   if (!(await telegramConfigured())) return;
   const sql = await db();
   const rows = (await sql`
@@ -134,7 +134,7 @@ export async function markMessageDecided(pingId: number, userId: number, status:
     where m.ping_id = ${pingId} and m.user_id = ${userId}`) as Record<string, unknown>[];
   const m = rows[0];
   if (!m) return;
-  const verdict = status === "approved" ? `✅ Approved by ${who}` : `Skipped by ${who}`;
+  const verdict = note ?? (status === "approved" ? `✅ Approved by ${who}` : `Skipped by ${who}`);
   await telegram("editMessageText", {
     chat_id: m.chat_id,
     message_id: m.message_id,
