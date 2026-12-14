@@ -21,20 +21,28 @@ const sydney = (d: Date) => ({
 const usd = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
 const pct = (pnl: number, stake: number) => (stake ? `${pnl < 0 ? "−" : "+"}${Math.abs((100 * pnl) / stake).toFixed(1)}%` : "—");
 
-type Bet = { p: Ping; pnl: number };
+type Bet = { p: Ping; pnl: number; stake: number; real: boolean };
+type Fill = { usd: number; shares: number };
 
-/** P&L of $STAKE on each ping, bought at the price 5 minutes after it; pings without that price yet are left out. */
-async function bets(pings: Ping[], nowS: number): Promise<Bet[]> {
+/**
+ * P&L of each ping: a real auto-buy at its real fill (shares worth now minus what it cost, fee included), otherwise
+ * $STAKE bought at the price 5 minutes after the ping. Pings with neither yet are left out.
+ */
+async function bets(pings: Ping[], nowS: number, fills: Map<number, Fill> = new Map()): Promise<Bet[]> {
   const [{ prices }, delayed] = await Promise.all([livePrices(pings.map((p) => p.tokenId!)), delayedPrices(pings, nowS)]);
-  return pings.flatMap((p) => {
-    const l = prices[p.tokenId!], px = delayed[p.id]?.[5];
-    return l && px !== undefined ? [{ p, pnl: (STAKE / COPY_USD) * copyPnl(px, l.price, l.fee) }] : [];
+  return pings.flatMap((p): Bet[] => {
+    const l = prices[p.tokenId!], px = delayed[p.id]?.[5], f = fills.get(p.id);
+    if (!l) return [];
+    if (f) return [{ p, pnl: f.shares * l.price - f.usd, stake: f.usd, real: true }];
+    return px !== undefined ? [{ p, pnl: (STAKE / COPY_USD) * copyPnl(px, l.price, l.fee), stake: STAKE, real: false }] : [];
   });
 }
 
 function line(label: string, bs: Bet[]) {
-  const pnl = bs.reduce((s, b) => s + b.pnl, 0), stake = bs.length * STAKE;
-  return `${label}: ${bs.length} × $${STAKE} → ${usd(pnl)} (${pct(pnl, stake)})`;
+  const pnl = bs.reduce((s, b) => s + b.pnl, 0), stake = bs.reduce((s, b) => s + b.stake, 0);
+  const real = bs.filter((b) => b.real).length;
+  return `${label}: ${bs.length} bets, $${stake.toFixed(0)} → ${usd(pnl)} (${pct(pnl, stake)})` +
+    (real ? ` · ${real} really bought` : "");
 }
 
 export async function reportText(nowS = Date.now() / 1000): Promise<{ text: string; total: number }> {
@@ -47,7 +55,10 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
     group by p.id order by p.trade_ts`) as Record<string, unknown>[];
   const all = rows.map((r) => ({ p: toPing(r), approved: r.approved as boolean }));
   const today = all.filter((x) => x.p.tradeTs > nowS - DAY_S);
-  const approvedAll = await bets(all.filter((x) => x.approved).map((x) => x.p), nowS);
+  const fills = new Map(((await sql`select ping_id, usd, shares from sig_orders
+    where status = 'filled' and usd > 0 and shares > 0`) as { ping_id: number; usd: number; shares: number }[])
+    .map((r) => [r.ping_id, { usd: r.usd, shares: r.shares }]));
+  const approvedAll = await bets(all.filter((x) => x.approved).map((x) => x.p), nowS, fills);
   const todayIds = new Set(today.map((x) => x.p.id));
   const approvedToday = approvedAll.filter((b) => todayIds.has(b.p.id));
   const missed = await bets(today.filter((x) => !x.approved).map((x) => x.p), nowS);
@@ -58,13 +69,13 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
   const best = [...missed].sort((a, b) => b.pnl - a.pnl).slice(0, 3).filter((b) => b.pnl > 0);
   const text = [
     `Blue Rings daily report: last 24 hours`,
-    `$${STAKE} a bet, bought 5 min after the ping (+1¢ and Polymarket's fee), worth now.`,
+    `Real auto-buys at their fill; anything not bought as $${STAKE} at the price 5 min after the ping (+1¢, fee). Worth now.`,
     ``,
     line("Approved", approvedToday),
     line("Missed (skipped or not answered)", missed),
     ...(best.length ? [`Biggest misses: ${best.map((b) => `${b.p.title ?? b.p.headline} ${usd(b.pnl)}`).join("; ")}`] : []),
     ``,
-    `${line("All approved so far", approvedAll)} · total stake $${approvedAll.length * STAKE}`,
+    line("All approved so far", approvedAll),
     ...(tooNew ? [`${tooNew} ping${tooNew > 1 ? "s" : ""} too new to count yet.`] : []),
     `blueringspm.com/signals/results`,
   ].join("\n");

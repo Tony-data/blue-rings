@@ -2,7 +2,7 @@
  * Is the Mac watcher alive? It POSTs here every 10 seconds (watcher key); signed-in pages GET it for the status badge.
  */
 import { currentUser } from "@/lib/signals/auth";
-import { getSetting, setSetting } from "@/lib/signals/db";
+import { db, getSetting, setSetting } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
 import { maybeSendReport } from "@/lib/signals/report";
 import { after } from "next/server";
@@ -44,8 +44,13 @@ export async function POST(request: Request) {
   for (const [h, w] of Object.entries(all)) if (beat.at - w.at > 7 * 86_400) delete all[h];
   await setSetting("watchers", JSON.stringify(all));
   after(() => maybeSendReport().catch((err) => console.error("daily report failed", err))); // 11pm Sydney
+  // approved pings waiting to be bought: a watcher with the Polymarket key claims and buys them (api/signals/orders)
+  const sql = await db();
+  const orders = await sql`
+    select p.id as ping_id, p.token_id, p.price, p.title, p.outcome from sig_orders o join sig_pings p on p.id = o.ping_id
+    where o.status = 'queued' and o.created > now() - interval '1 day' order by o.created limit 20`;
   // an owner pressed "Update & restart watcher": the Mac acts on a request newer than its own start
-  return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null });
+  return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null, orders });
 }
 
 export async function GET() {

@@ -91,6 +91,16 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`update sig_pings set dedupe = concat_ws('|', kind, coalesce(token_id, ''), coalesce(side, ''), trade_ts, coalesce(wallets, ''))
         where dedupe is null and id in (select min(id) from sig_pings group by kind, token_id, side, trade_ts, wallets)`,
     sql`create unique index if not exists sig_pings_dedupe on sig_pings (dedupe)`,
+    // auto-buy: one $50 buy per approved ping (queued -> sending -> filled / failed), see api/signals/orders
+    sql`create table if not exists sig_orders (
+      ping_id int primary key references sig_pings(id) on delete cascade,
+      status text not null check (status in ('queued', 'sending', 'filled', 'failed')),
+      usd double precision,
+      shares double precision,
+      order_id text,
+      error text,
+      created timestamptz not null default now(),
+      updated timestamptz not null default now())`,
     sql`create table if not exists sig_decisions (
       ping_id int not null references sig_pings(id) on delete cascade,
       user_id int not null references sig_users(id) on delete cascade,
