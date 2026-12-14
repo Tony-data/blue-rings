@@ -21,9 +21,9 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "A ping fires",
     rows: [
       ["A wallet's buys of the same outcome within 30 minutes are added up as one buy.", "rules.py · add_up_minutes = 30"],
-      ["It pings when that total reaches $500 for prices between 10¢ and 50¢ …", "rules.py · min_usd_cheap = 500, cheap_lo = 0.10, cheap_hi = 0.50"],
-      ["… or $1,000 at any other price, and again each time another full line is added.", "rules.py · min_usd = 1000"],
-      ["A sell of $1,000 or more pings as an Exit, only if we pinged that wallet's buy of the same outcome.", "rules.py · sells = True, min_usd; watch.py · handle()"],
+      ["It pings when that total reaches $250 for prices between 10¢ and 50¢ …", "rules.py · min_usd_cheap = 250, cheap_lo = 0.10, cheap_hi = 0.50"],
+      ["… or $500 at any other price, and again each time another full line is added. (Halved 14 Dec: see Changes.)", "rules.py · min_usd = 500"],
+      ["A sell of $1,000 or more pings as an Exit, only if we pinged that wallet's buy of the same outcome.", "rules.py · sells = True, min_usd_sell = 1000; watch.py · handle()"],
       ["\"N wallets agree\": 2+ tracked wallets buy the same outcome within 24 hours, each with $250 or more.", "rules.py · cluster_wallets = 2, cluster_hours = 24, cluster_min_usd = 250"],
     ],
   },
@@ -60,6 +60,17 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     rows: [
       ["Approve or Skip on Telegram or here. Each person decides only for themselves.", ""],
       ["Approve puts it in your queue; your own computer's helper opens the market on Polymarket. Nothing places trades.", ""],
+    ],
+  },
+  {
+    index: "06 / Changes",
+    title: "Why the rules changed",
+    note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
+    rows: [
+      ["14 Dec · Buy lines halved to $250 (10–50¢) / $500. Pinging on a wallet's first $250 gets us into the same bets before its own buying lifts the price. +$80.8k vs +$61.0k (60 days), +$73.4k vs +$56.0k (Jun–Oct). Nearly all of it is earlier entry (+$14k / +$17k); the extra small bets about break even, so the worst losing stretch is ~$1.8k deeper.", "rules.py · min_usd, min_usd_cheap"],
+      ["14 Dec · Markets ending 30+ days out held: about the same profit with much less cash tied up and smaller losing stretches.", "rules.py · max_days_to_end"],
+      ["14 Dec · Crypto and sports held: those copies lost money in both periods (−$6k, −$18k).", "rules.py · skip_tags"],
+      ["14 Dec · Only a wallet's first buy per market approvable; 10¢-or-less held. Copying every add piled dozens of copies into a few markets (worst losing stretch −$113k vs about −$10k).", "watch.py · held(); rules.py · longshot"],
     ],
   },
 ];
