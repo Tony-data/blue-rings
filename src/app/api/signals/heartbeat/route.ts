@@ -5,7 +5,12 @@ import { currentUser } from "@/lib/signals/auth";
 import { getSetting, setSetting } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
 
-export type Heartbeat = { at: number; ago: number | null; error: string | null; wallets: number };
+export type Heartbeat = {
+  at: number; ago: number | null; error: string | null; wallets: number;
+  version: string | null; started: number | null; updateError: string | null; // running commit, start, last update failure
+};
+
+const text = (v: unknown, n: number) => (typeof v === "string" && v ? v.slice(0, n) : null);
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
@@ -22,9 +27,13 @@ export async function POST(request: Request) {
     ago: num(b.ago),
     error: typeof b.error === "string" && b.error ? b.error.slice(0, 200) : null,
     wallets: num(b.wallets) ?? 0,
+    version: text(b.version, 20),
+    started: num(b.started),
+    updateError: text(b.update_error, 300),
   };
   await setSetting("heartbeat", JSON.stringify(beat));
-  return Response.json({ ok: true });
+  // an owner pressed "Update & restart watcher": the Mac acts on a request newer than its own start
+  return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null });
 }
 
 export async function GET() {

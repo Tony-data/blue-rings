@@ -2,11 +2,13 @@
 
 import { useActionState } from "react";
 import type { User } from "@/lib/signals/auth";
+import type { Heartbeat } from "@/app/api/signals/heartbeat/route";
 import {
   changePasswordAction,
   createKeyAction,
   inviteAction,
   macCodeAction,
+  restartWatcherAction,
   saveBotAction,
   savePushoverAppAction,
   linkTelegramAction,
@@ -43,7 +45,14 @@ function Block({ index, title, children }: { index: string; title: string; child
   );
 }
 
-export function SettingsForms({ user, bot, pushoverApp, keys }: { user: User; bot: boolean; pushoverApp: boolean; keys: Key[] }) {
+type Watcher = { beat: Heartbeat | null; requested: number | null } | null;
+
+const at = (s: number) => new Date(s * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+export function SettingsForms({ user, bot, pushoverApp, keys, watcher }: {
+  user: User; bot: boolean; pushoverApp: boolean; keys: Key[]; watcher: Watcher;
+}) {
+  const [restart, sendRestart, restartPending] = useActionState(restartWatcherAction, initial);
   const [tg, linkTg, tgPending] = useActionState(linkTelegramAction, initial);
   const [test, sendTest, testPending] = useActionState(testPingAction, initial);
   const [po, savePo] = useActionState(pushoverAction, initial);
@@ -154,6 +163,31 @@ export function SettingsForms({ user, bot, pushoverApp, keys }: { user: User; bo
 
       {user.isAdmin && (
         <>
+          <Block index="05 / Owner" title="Watcher">
+            {watcher?.beat?.version ? (
+              <p>
+                Running{" "}
+                <a className="text-blue underline" target="_blank" rel="noreferrer"
+                  href={`https://github.com/Tony-data/Polymarket-Tools/commit/${watcher.beat.version}`}>{watcher.beat.version}</a>
+                {watcher.beat.started && <>, started {at(watcher.beat.started)}</>}.
+              </p>
+            ) : (
+              <p>The watcher hasn&apos;t reported its version yet: Tony runs <code>scripts/signals-service.sh install</code> once to turn this on.</p>
+            )}
+            {watcher?.requested && (!watcher.beat?.started || watcher.requested > watcher.beat.started) && !watcher.beat?.updateError && (
+              <p className="mt-2 text-muted">Restart requested {at(watcher.requested)}: waiting for the Mac.</p>
+            )}
+            {watcher?.beat?.updateError && <p className="mt-2 text-[#B3261E]">Last update failed: {watcher.beat.updateError}</p>}
+            <p className="mt-3 text-sm text-muted">
+              Pulls the latest Polymarket-Tools <b>main</b> on the Mac, checks it (it starts, tests pass) and restarts on it.
+              If the check fails it stays on the code it was running.
+            </p>
+            <form action={sendRestart} className="mt-4">
+              <button className={solid} disabled={restartPending}>{restartPending ? "Sending…" : "Update & restart watcher"}</button>
+            </form>
+            <Note s={restart} />
+          </Block>
+
           <Block index="05 / Owner" title="Telegram bot">
             <ol className="list-decimal space-y-1 pl-5">
               <li>On your phone, open <a className="text-blue underline" href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> in Telegram and press Start.</li>
