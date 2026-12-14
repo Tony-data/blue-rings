@@ -171,6 +171,18 @@ export async function restartWatcherAction(prev: FormState): Promise<FormState> 
   };
 }
 
+/** Owner: make another account an owner too (same powers as you). */
+export async function makeOwnerAction(prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "Only an owner can do this.", tries: prev.tries + 1 };
+  const id = Number(form.get("id"));
+  const sql = await db();
+  const rows = (await sql`update sig_users set is_admin = true where id = ${id} returning name`) as { name: string }[];
+  if (!rows[0]) return { error: "That account doesn't exist.", tries: prev.tries + 1 };
+  refresh();
+  return { error: null, message: `${rows[0].name} is now an owner.`, tries: prev.tries };
+}
+
 /** Owner: one code that connects this Mac (watcher + approve helper). Paste it into the Mac dashboard. */
 export async function macCodeAction(prev: FormState): Promise<FormState> {
   const user = await requireUser();
