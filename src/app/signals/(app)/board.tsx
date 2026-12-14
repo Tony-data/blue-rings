@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
-import { assess, copyPnl, COPY_USD, DELAYS, orderUrl, type Delayed, type Live } from "@/lib/signals/prices";
+import { assess, copyPnl, COPY_USD, DELAYS, notNow, orderUrl, type Delayed, type Live } from "@/lib/signals/prices";
 import { TAKE } from "@/lib/signals/research-take";
 import { decideAction, researchAction } from "../actions";
 
@@ -54,26 +54,6 @@ function context(p: Seen): string[] {
   if (l && !l.closed && l.end) out.push(l.end > p.nowS ? `Ends in ${until(l.end - p.nowS)}` : "Past its end date, awaiting result");
   if (l && !l.closed && l.liquidity !== null) out.push(`$${Math.round(l.liquidity / 1000).toLocaleString()}k liquidity`);
   return out;
-}
-
-const LONGSHOT = 0.1, MAX_END_DAYS = 30, NO_ROOM = 0.99;
-
-/**
- * Why a buy ping can't be approved right now, checked each time the page loads, or null if it passes everything:
- * today's rules (also for pings sent before a rule existed) plus whether it's still worth buying. Waiting shows only
- * pings that pass; the rest go to Missed with this reason. Crypto/sports comes from the watcher's stored hold.
- */
-function notNow(p: Seen): string | null {
-  if (p.late || p.kind !== "trade" || p.side !== "BUY" || p.price === null) return p.late;
-  if (p.nthWallet > 1) return "Repeat add: only the first buy is approvable";
-  if (p.price <= LONGSHOT) return "10¢ or less";
-  const l = p.live;
-  if (!l) return "No current price from Polymarket: can't check it";
-  if (l.end && l.end < p.nowS) return "Past its end date";
-  if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
-  if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
-  if (p.holds === null || (p.holds && p.holds.value < 1)) return `${p.wallets} has sold out`; // an emptied position lingers at $0
-  return null;
 }
 
 function cents(x: number) {

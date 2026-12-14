@@ -2,6 +2,7 @@
  * Current price of each outcome token, from Polymarket's public Gamma API: the live price for open markets, the
  * payout (1 or 0) for resolved ones. Used to show what a ping would have made and whether it's too late to act on.
  */
+import type { Held } from "./positions";
 /**
  * end: when the market is due to end; closedAt: when it closed; times in seconds. liquidity in $. fee: the taker fee
  * rate a buyer pays (0 when the market has fees off), from Gamma's feeSchedule (docs.polymarket.com/trading/fees).
@@ -108,6 +109,29 @@ export type Delayed = Partial<Record<(typeof DELAYS)[number], number>>;
  * What $1,000 bought at `price` (+1¢ cost) is worth at `now`, after Polymarket's taker fee on the buy: shares x rate x
  * p x (1 - p), which for $1,000 is $1,000 x rate x (1 - p). Holding to the end and redeeming pays no fee.
  */
+const LONGSHOT = 0.1, MAX_END_DAYS = 30, NO_ROOM = 0.99;
+
+/**
+ * Why a buy ping can't be approved right now, checked each time the page loads, or null if it passes everything:
+ * today's rules (also for pings sent before a rule existed) plus whether it's still worth buying. Waiting shows only
+ * pings that pass; the rest go to Missed with this reason, and Telegram Approve refuses them (pings.ts · whyNotNow). Crypto/sports comes from the watcher's stored hold.
+ */
+export function notNow(p: {
+  late: string | null; kind: string; side: string | null; price: number | null; tradeTs: number; nowS: number;
+  nthWallet: number; wallets: string | null; live?: Live; holds?: Held | null;
+}): string | null {
+  if (p.late || p.kind !== "trade" || p.side !== "BUY" || p.price === null) return p.late;
+  if (p.nthWallet > 1) return "Repeat add: only the first buy is approvable";
+  if (p.price <= LONGSHOT) return "10¢ or less";
+  const l = p.live;
+  if (!l) return "No current price from Polymarket: can't check it";
+  if (l.end && l.end < p.nowS) return "Past its end date";
+  if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
+  if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
+  if (p.holds === null || (p.holds && p.holds.value < 1)) return `${p.wallets} has sold out`; // an emptied position lingers at $0
+  return null;
+}
+
 export function copyPnl(price: number, now: number, fee = 0) {
   const entry = Math.min(price + COST, 0.99);
   return COPY_USD * (now / entry - 1 - fee * (1 - entry));
