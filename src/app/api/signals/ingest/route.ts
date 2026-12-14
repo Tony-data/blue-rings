@@ -1,8 +1,12 @@
 /** The Mac watcher posts each new ping here (Authorization: Bearer <watcher key>). Stored once; sent to phones if asked. */
+import { after } from "next/server";
 import { db } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
 import { sendPing } from "@/lib/signals/phone";
 import type { Reason } from "@/lib/signals/pings";
+import { autoResearch, researchPing } from "@/lib/signals/research";
+
+export const maxDuration = 300; // room for the research brief that runs after the response
 
 const KINDS = new Set(["trade", "cluster"]); // fast moves ("move") are off: only tracked-wallet trades
 
@@ -58,6 +62,9 @@ export async function POST(request: Request) {
     on conflict (source_id) do nothing returning id`) as { id: number }[];
 
   const id = rows[0]?.id;
+  if (id && autoResearch({ kind: kind as "trade", side: str(b.side, 10), hold: str(b.hold, 200) })) {
+    after(() => researchPing(id)); // after the response, so the watcher and the phone ping aren't held up
+  }
   if (id && b.notify === true) {
     await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold: str(b.hold, 200), side: str(b.side, 10) });
     await sql`update sig_pings set notified = true where id = ${id}`;

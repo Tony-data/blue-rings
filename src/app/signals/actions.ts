@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireUser, signIn, signOut, startSession } from "@/lib/signals/auth";
 import { hashPassword, newToken, sha256, verifyPassword } from "@/lib/signals/crypto";
 import { db, setSetting } from "@/lib/signals/db";
@@ -11,6 +12,7 @@ import { createKey, revokeKey } from "@/lib/signals/keys";
 import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
 import { decide, type Status } from "@/lib/signals/pings";
 import { addWallet, removeWallet } from "@/lib/signals/wallets";
+import { researchPing, researchReady } from "@/lib/signals/research";
 
 export type FormState = { error: string | null; message?: string | null; secret?: string | null; tries: number };
 
@@ -253,4 +255,11 @@ export async function removeWalletAction(id: number) {
   if (!Number.isInteger(id)) return;
   await removeWallet(id);
   refresh();
+}
+
+/** "Research this" on a ping: writes a brief for its market in the background (reuses one under 6 hours old). */
+export async function researchAction(pingId: number) {
+  await requireUser();
+  if (!Number.isInteger(pingId) || !researchReady()) return;
+  after(() => researchPing(pingId, true));
 }

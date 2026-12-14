@@ -29,6 +29,7 @@ export type Ping = {
   fillOk: boolean | null;
   fillText: string | null;
   tokenId: string | null;
+  conditionId: string | null;
   hold: string | null; // why it can't be approved; null = approvable
   saved: Delayed | null; // prices 1/5/15 min after the ping, once saved
   status: Status | null; // this person's decision
@@ -63,6 +64,7 @@ function toPing(r: Row): Ping {
     fillOk: r.fill_ok as boolean | null,
     fillText: r.fill_text as string | null,
     tokenId: r.token_id as string | null,
+    conditionId: (r.condition_id as string | null) ?? null,
     hold: (r.hold as string | null) ?? null,
     saved: (r.delayed as Delayed | null) ?? null,
     status: (r.status as Status | null) ?? null,

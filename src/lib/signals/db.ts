@@ -127,6 +127,21 @@ async function createTables(sql: ReturnType<typeof client>) {
       email text not null,
       name text not null,
       expires timestamptz not null)`,
+    sql`create table if not exists sig_research (
+      id serial primary key,
+      market text not null,
+      ping_id int references sig_pings(id) on delete set null,
+      title text,
+      status text not null,
+      take text,
+      take_line text,
+      brief text,
+      sources jsonb,
+      model text,
+      cost numeric,
+      error text,
+      created timestamptz not null default now())`,
+    sql`create index if not exists sig_research_market on sig_research (market, created desc)`,
   ]);
 }
 
