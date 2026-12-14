@@ -68,6 +68,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Why the rules changed",
     note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
     rows: [
+      ["14 Dec · A wallet's first look (after a restart, or when it's added) is catch-up: stored, never buzzed. Fixes a burst of hours-old pings when the backup PC connected.", "watch.py · check_once"],
       ["14 Dec · Backup watcher on Ando's PC; the website keeps one copy of each ping and holds repeat adds itself, so a watcher that was off can't make one approvable.", "ingest/route.ts"],
       ["14 Dec · Buy lines halved to $250 (10–50¢) / $500. Pinging on a wallet's first $250 gets us into the same bets before its own buying lifts the price. +$80.8k vs +$61.0k (60 days), +$73.4k vs +$56.0k (Jun–Oct). Nearly all of it is earlier entry (+$14k / +$17k); the extra small bets about break even, so the worst losing stretch is ~$1.8k deeper.", "rules.py · min_usd, min_usd_cheap"],
       ["14 Dec · Markets ending 30+ days out held: about the same profit with much less cash tied up and smaller losing stretches.", "rules.py · max_days_to_end"],
