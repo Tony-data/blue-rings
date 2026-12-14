@@ -1,4 +1,5 @@
 import { delayedPrices } from "@/lib/signals/delayed";
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { getSetting } from "@/lib/signals/db";
@@ -6,10 +7,10 @@ import { pingsFor, type Ping } from "@/lib/signals/pings";
 import { copyPnl, DELAYS, livePrices, type Live } from "@/lib/signals/prices";
 import { curve, groupBy, paperPings, positions, quantile, SIZE, type Group } from "@/lib/signals/results";
 
-export default function ResultsPage() {
+export default function ResultsPage({ searchParams }: PageProps<"/signals/results">) {
   return (
     <Suspense fallback={<p className="mx-auto max-w-6xl px-5 py-24 text-muted sm:px-8">Loading results…</p>}>
-      <Results />
+      <Results searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -20,15 +21,17 @@ const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "�
 const day = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
 
-async function Results() {
+async function Results({ searchParams }: { searchParams: PageProps<"/signals/results">["searchParams"] }) {
+  const at: 5 | 15 = (await searchParams).at === "15" ? 15 : 5; // minutes after the ping we'd really buy
   const user = await requireUser();
   const pings = await pingsFor(user.id, 5000);
   const buys = pings.filter((p) => p.kind === "trade" && p.side === "BUY" && p.tokenId && p.price !== null);
   const { prices: live, asOf } = await livePrices(buys.map((p) => p.tokenId!));
   const paper = paperPings(pings);
-  const pos = positions(paper, live);
+  const delayed = await delayedPrices([...buys].sort((a, b) => b.tradeTs - a.tradeTs), asOf);
+  const pos = positions(paper, live, (p) => delayed[p.id]?.[at]);
   const c = curve(pos, asOf);
-  const delayed = await delayedPrices([...paper].reverse(), asOf);
+  const uncounted = paper.length - pos.length;
   const beat = await getSetting("heartbeat");
   const since = pings.length ? Math.min(...pings.map((p) => p.tradeTs)) : asOf;
 
@@ -38,8 +41,17 @@ async function Results() {
         <p className="eyebrow text-blue">Forward results since {day(since)}, no hindsight</p>
         <h1 className="display mt-3 text-[clamp(2.75rem,6vw,5rem)] leading-none">Results</h1>
         <p className="display mt-4 max-w-2xl text-xl text-blue">
-          If we had taken every ping today&apos;s rules let us approve: ${SIZE.toLocaleString()} each, bought at the ping price +2¢.
+          If we had taken every ping today&apos;s rules let us approve: ${SIZE.toLocaleString()} each, bought {at} minutes
+          after the ping at the real price then, +1¢ cost.
         </p>
+        <div className="mt-6 flex gap-2">
+          {([5, 15] as const).map((m) => (
+            <Link key={m} href={`/signals/results?at=${m}`}
+              className={`rounded-full border px-4 py-1.5 text-sm ${at === m ? "border-ink bg-ink text-white" : "border-line hover:border-ink"}`}>
+              Bought {m} min after
+            </Link>
+          ))}
+        </div>
       </section>
 
       <Section index="01" title="Paper portfolio">
@@ -53,7 +65,8 @@ async function Results() {
         </div>
         <Equity pts={c.pts} />
         <p className="mt-2 text-xs text-muted">
-          Settled bets count on the day their market closed; the last point adds open bets at today&apos;s price. Held
+          Settled bets count on the day their market closed; the last point adds open bets at today&apos;s price.
+          {uncounted > 0 && ` ${uncounted} pings aren't counted yet (under ${at + 5} minutes old, or no price ${at} minutes after).`} Held
           pings (repeat adds, 10¢ or less, crypto/sports, ending 30+ days out) aren&apos;t taken.
         </p>
       </Section>
@@ -68,7 +81,7 @@ async function Results() {
       </Section>
 
       <Section index="04" title="Your decisions">
-        <Decisions pings={buys} live={live} />
+        <Decisions pings={buys} live={live} entry={(p) => delayed[p.id]?.[at]} at={at} />
       </Section>
 
       <Section index="05" title="Ping speed">
@@ -146,13 +159,13 @@ function Groups({ rows, first }: { rows: Group[]; first: string }) {
   );
 }
 
-/** How fast each wallet's edge fades: average result of $1,000 bought at the ping vs 1, 5, 15 minutes later. */
+/** How fast each wallet's edge fades: average result of $1,000 bought 1, 5 or 15 minutes after the ping. */
 function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number, Partial<Record<number, number>>>; live: Record<string, Live> }) {
   const by = new Map<string, number[][]>();
   for (const p of paper) {
     const d = delayed[p.id], now = live[p.tokenId!]?.price;
     if (!d || now === undefined || DELAYS.some((m) => d[m] === undefined)) continue;
-    const row = [p.price!, ...DELAYS.map((m) => d[m]!)].map((px) => copyPnl(px, now));
+    const row = DELAYS.map((m) => copyPnl(d[m]!, now));
     by.set(p.wallets ?? "?", [...(by.get(p.wallets ?? "?") ?? []), row]);
   }
   if (!by.size) return null;
@@ -163,7 +176,6 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
         <thead className="eyebrow text-left text-muted">
           <tr className="border-b border-line">
             <th className="py-2 pr-3">Wallet</th><th className="py-2 pr-3 text-right">Bets</th>
-            <th className="py-2 pr-3 text-right">At the ping</th>
             {DELAYS.map((m) => <th key={m} className="py-2 pr-3 text-right">+{m} min</th>)}
           </tr>
         </thead>
@@ -184,11 +196,13 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
   );
 }
 
-/** What your approvals made vs what your skips (and pings you never answered) would have made, at the ping price. */
-function Decisions({ pings, live }: { pings: Ping[]; live: Record<string, Live> }) {
+/** What your approvals made vs what your skips (and pings you never answered) would have made, bought `at` min late. */
+function Decisions({ pings, live, entry, at }: {
+  pings: Ping[]; live: Record<string, Live>; entry: (p: Ping) => number | undefined; at: number;
+}) {
   const sum = (f: (p: Ping) => boolean) => {
-    const xs = pings.filter((p) => f(p) && live[p.tokenId!]);
-    return { n: xs.length, pnl: xs.reduce((s, p) => s + copyPnl(p.price!, live[p.tokenId!].price), 0) };
+    const xs = pings.filter((p) => f(p) && live[p.tokenId!] && entry(p) !== undefined);
+    return { n: xs.length, pnl: xs.reduce((s, p) => s + copyPnl(entry(p)!, live[p.tokenId!].price), 0) };
   };
   const rows: [string, { n: number; pnl: number }][] = [
     ["You approved", sum((p) => p.status === "approved")],
@@ -198,7 +212,7 @@ function Decisions({ pings, live }: { pings: Ping[]; live: Record<string, Live> 
   return (
     <div className="grid gap-px bg-line sm:grid-cols-3">
       {rows.map(([label, r]) => (
-        <Tile key={label} label={label} value={money(r.pnl)} cls={tone(r.pnl)} note={`${r.n} pings, $${SIZE.toLocaleString()} each at the ping +1¢`} />
+        <Tile key={label} label={label} value={money(r.pnl)} cls={tone(r.pnl)} note={`${r.n} pings, $${SIZE.toLocaleString()} each, bought ${at} min after +1¢`} />
       ))}
     </div>
   );
