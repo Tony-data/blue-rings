@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { Bought } from "@/lib/signals/account";
 import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
@@ -98,11 +99,12 @@ function matches(p: Seen, tab: Tab) {
 
 export type Research = { id: number; status: "working" | "done" | "failed"; take: string | null; line: string | null };
 
-export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account }: {
+export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account, bought }: {
   pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>;
   held: Record<string, Held>; read: string[]; nowS: number; name: string; phone: boolean;
   research: Record<string, Research>; researchOn: boolean;
   account?: React.ReactNode; // the trading account's P&L (server-rendered)
+  bought: Record<number, Bought> | null; // real Polymarket buys of each approved ping (null: couldn't read)
 }) {
   const count = new Map<string, number>();
   const nth = new Map<number, [number, number]>();
@@ -177,7 +179,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
               <div key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-white/20 py-3 last:border-0">
                 <span className="tabular text-sm text-white/70">{when(p.tradeTs)}</span>
                 <a href={p.url} target="_blank" rel="noreferrer" className="flex-1 underline-offset-4 hover:underline">{p.headline}</a>
-                <span className="eyebrow text-white/70">{p.done ? "Opened on your computer" : "Waiting for your helper"}</span>
+                <span className="eyebrow text-white/70">{queueStatus(p, bought)}</span>
               </div>
             ))
           )}
@@ -185,6 +187,15 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       </Section>
     </div>
   );
+}
+
+/** What really happened to an approval, from the trading account's own Polymarket buys. */
+function queueStatus(p: { id: number; done: boolean }, bought: Record<number, Bought> | null) {
+  if (bought === null) return "Polymarket can't be read right now";
+  const b = bought[p.id];
+  if (!b) return p.done ? "Not bought on Polymarket" : "Waiting for your helper";
+  const pnl = b.pnl === null ? "" : ` · ${b.pnl < 0 ? "−" : "+"}$${Math.abs(b.pnl).toFixed(2)} now`;
+  return `Bought $${b.usd.toFixed(2)}${pnl}`;
 }
 
 function Section({ id, index, eyebrow, title, children }: { id: string; index: string; eyebrow: string; title: string; children: React.ReactNode }) {

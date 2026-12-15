@@ -1,4 +1,5 @@
 /** Server only: the shared trading account's real P&L from Polymarket, live, plus hourly snapshots for the curve. */
+import { cache } from "react";
 import { db } from "./db";
 
 export const ACCOUNT = "0x1bbb8ac23b6a3c668a680ff0de8f4ad80157f958"; // the trading account (a public address)
@@ -18,19 +19,41 @@ export type Pos = {
 export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
 
 /** Every position the account has held (open and closed). */
-export async function accountPositions(): Promise<Pos[]> {
+export const accountPositions = cache(async (): Promise<Pos[]> => {
   // ponytail: first 500 of each kind; page with next_cursor if the account ever holds more
   const [open, closed] = await Promise.all([
     get(`positions?user=${ACCOUNT}&status=OPEN&limit=500`),
     get(`positions?user=${ACCOUNT}&status=CLOSED&limit=500`),
   ]);
   return [...(open.data ?? []), ...(closed.data ?? [])];
-}
+});
 
 /** The account's own fills, newest first (maker and taker). */
-export async function accountTrades(): Promise<Trade[]> {
+export const accountTrades = cache(async (): Promise<Trade[]> => {
   // ponytail: last 500 fills; page with next_cursor once a day ever has more
   return (await get(`trades?user=${ACCOUNT}&taker_only=false&limit=500`)).data ?? [];
+});
+
+export type Bought = { usd: number; pnl: number | null };
+
+/** What the account really bought of each ping's outcome at or after the ping (by hand or auto-buy), with its P&L
+ *  after entry fees. Pings with no such buy are left out; null when Polymarket can't be read. */
+export async function boughtFor(pings: { id: number; tokenId: string | null; tradeTs: number }[]): Promise<Record<number, Bought> | null> {
+  try {
+    const [trades, positions] = await Promise.all([accountTrades(), accountPositions()]);
+    const out: Record<number, Bought> = {};
+    for (const p of pings) {
+      const buys = trades.filter((t) => t.side === "BUY" && t.token_id === p.tokenId && t.timestamp >= p.tradeTs);
+      if (!buys.length) continue;
+      const usd = buys.reduce((s, t) => s + t.size * t.price, 0), shares = buys.reduce((s, t) => s + t.size, 0);
+      const pos = positions.find((x) => x.token_id === p.tokenId);
+      const fee = pos?.entry_fees_usdc && pos.current_size ? (pos.entry_fees_usdc * shares) / pos.current_size : 0;
+      out[p.id] = { usd, pnl: pos ? shares * pos.current_price - usd - fee : null };
+    }
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 /** A position's P&L after the fees paid to enter it (Polymarket's total_pnl leaves them out). */

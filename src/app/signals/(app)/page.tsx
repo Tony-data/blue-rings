@@ -5,6 +5,7 @@ import { pingsFor } from "@/lib/signals/pings";
 import { positions } from "@/lib/signals/positions";
 import { livePrices } from "@/lib/signals/prices";
 import { latestBriefs, marketOf, researchReady } from "@/lib/signals/research";
+import { boughtFor } from "@/lib/signals/account";
 import { AccountPnl } from "./account-pnl";
 import { Board } from "./board";
 
@@ -23,13 +24,14 @@ async function Dashboard() {
   const pings = await pingsFor(user.id);
   const { prices, asOf } = await livePrices(pings.flatMap((p) => (p.tokenId && p.side === "BUY" ? [p.tokenId] : [])));
   const buyers = [...new Set(pings.flatMap((p) => (p.kind === "trade" && p.side === "BUY" && p.wallets ? [p.wallets] : [])))];
-  const [delayed, { held, read }, briefs] = await Promise.all([
+  const [delayed, { held, read }, briefs, bought] = await Promise.all([
     delayedPrices(pings, asOf), positions(buyers), latestBriefs([...new Set(pings.map(marketOf))]),
+    boughtFor(pings.filter((p) => p.status === "approved")),
   ]);
   const research = Object.fromEntries(Object.entries(briefs).map(([m, b]) => [m, { id: b.id, status: b.status, take: b.take, line: b.takeLine }]));
   return (
     <Board pings={pings} live={prices} delayed={delayed} held={held} read={read} nowS={asOf}
       name={user.name} phone={user.telegramLinked} research={research} researchOn={researchReady()}
-      account={<Suspense fallback={null}><AccountPnl /></Suspense>} />
+      bought={bought} account={<Suspense fallback={null}><AccountPnl /></Suspense>} />
   );
 }
