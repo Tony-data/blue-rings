@@ -11,7 +11,7 @@ import { assess, copyPnl, COPY_USD, DELAYS, notNow, orderUrl, POSITIONS_LAG_S, t
 import { TAKE } from "@/lib/signals/research-take";
 import { decideAction, researchAction } from "../actions";
 
-const REFRESH_MS = 10_000;
+const REFRESH_MS = 60_000; // prices; new pings refresh at once via the live badge (signals:latest)
 const TABS = ["Waiting", "Missed", "Finished", "Approved", "Skipped", "Good", "Bad", "All"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -126,8 +126,16 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Waiting");
   useEffect(() => {
+    // a full refresh re-sends every ping (~350 KB): only when a new one lands, or every REFRESH_MS for prices
+    let last: number | null = null;
+    const onBeat = (e: Event) => {
+      const latest = (e as CustomEvent<number | null>).detail;
+      if (last !== null && latest !== last) router.refresh();
+      last = latest;
+    };
+    window.addEventListener("signals:latest", onBeat);
     const id = setInterval(() => !document.hidden && router.refresh(), REFRESH_MS);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); window.removeEventListener("signals:latest", onBeat); };
   }, [router]);
 
   const trades = pings.filter((p) => p.kind !== "move"); // fast moves are off; older ones stay hidden
@@ -173,7 +181,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       <Section id="queue" index="02" eyebrow="Approved by you" title="Your queue">
         <div className="bg-blue p-6 text-white sm:p-8">
           {queue.length === 0 ? (
-            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and $50; you click Buy. Approve on Telegram to auto-buy $50.</p>
+            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and amount; you click Buy. Approve on Telegram to auto-buy: $75 at 10–50¢, $37.50 at other prices.</p>
           ) : (
             queue.map((p) => (
               <div key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-white/20 py-3 last:border-0">
@@ -257,7 +265,7 @@ function Row({ p }: { p: Seen }) {
           <form action={decideAction.bind(null, p.id, "approved")}>
             {/* opens the order, pre-filled by the extension, in the same click (a later window.open would be blocked) */}
             <button className="rounded-full bg-blue px-5 py-2 text-sm font-medium text-white hover:bg-blue-deep"
-              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live), "_blank", "noopener")}>Approve</button>
+              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live, p.price), "_blank", "noopener")}>Approve</button>
           </form>
           <form action={decideAction.bind(null, p.id, "skipped")}>
             <button className="rounded-full border border-line px-5 py-2 text-sm hover:border-ink">Skip</button>

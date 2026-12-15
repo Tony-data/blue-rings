@@ -1,19 +1,18 @@
 /**
  * Server only: the 11pm (Sydney) Telegram report. What the trading account really bought in the last 24 hours and its
- * real P&L (Polymarket's own data, fees included), what the approvable pings it didn't buy would have made as $50 bets,
+ * real P&L (Polymarket's own data, fees included), what the approvable pings it didn't buy would have made at auto-buy's stake,
  * and any mismatch between approvals and real buys. Sent once a day, by whichever watcher's heartbeat first lands
  * after 11pm.
  */
 import { db } from "./db";
 import { telegram, telegramConfigured } from "./phone";
 import { toPing, type Ping } from "./pings";
-import { copyPnl, COPY_USD, livePrices } from "./prices";
+import { copyPnl, COPY_USD, livePrices, stakeFor } from "./prices";
 import { delayedPrices } from "./delayed";
 import { accountPositions, accountTrades, netPnl, pnlHistory } from "./account";
 
 const TZ = "Australia/Sydney";
 const HOUR = 23;
-const STAKE = 50;
 const DAY_S = 24 * 3600;
 
 const sydney = (d: Date) => ({
@@ -25,12 +24,13 @@ const pct = (pnl: number, stake: number) => (stake ? `${pnl < 0 ? "−" : "+"}${
 
 type Bet = { p: Ping; pnl: number; stake: number };
 
-/** What each ping would have made as $STAKE bought at the price 5 minutes after it (+1¢, fee). Too-new pings left out. */
+/** What each ping would have made at auto-buy's stake, bought at the price 5 minutes after it (+1¢, fee). Too-new pings left out. */
 async function bets(pings: Ping[], nowS: number): Promise<Bet[]> {
   const [{ prices }, delayed] = await Promise.all([livePrices(pings.map((p) => p.tokenId!)), delayedPrices(pings, nowS)]);
   return pings.flatMap((p): Bet[] => {
     const l = prices[p.tokenId!], px = delayed[p.id]?.[5];
-    return l && px !== undefined ? [{ p, pnl: (STAKE / COPY_USD) * copyPnl(px, l.price, l.fee), stake: STAKE }] : [];
+    const stake = stakeFor(p.price);
+    return l && px !== undefined ? [{ p, pnl: (stake / COPY_USD) * copyPnl(px, l.price, l.fee), stake }] : [];
   });
 }
 
@@ -90,7 +90,7 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
     bought.length ? `Bought (${bought.length}):\n${bought.join("\n")}` : `Bought: nothing.`,
     ``,
     `Pings you could approve: ${today.length} · bought ${today.length - notBought.length}`,
-    line(`Not bought, as $${STAKE} each (price 5 min after, +1¢, fee)`, missed),
+    line(`Not bought, at auto-buy's stake ($75 at 10–50¢, $37.50 else; price 5 min after, +1¢, fee)`, missed),
     ...(best.length ? [`Biggest misses: ${best.map((b) => `${b.p.title ?? b.p.headline} ${usd(b.pnl)}`).join("; ")}`] : []),
     ...(tooNew > 0 ? [`${tooNew} ping${tooNew > 1 ? "s" : ""} too new to count yet.`] : []),
     ...(approvedNotBought.length

@@ -24,7 +24,8 @@ export function LiveStatus() {
       try {
         const r = await fetch("/api/signals/heartbeat", { cache: "no-store" });
         if (!r.ok) return;
-        const j = (await r.json()) as { now: number; beat: Heartbeat | null };
+        const j = (await r.json()) as { now: number; beat: Heartbeat | null; latest?: number | null };
+        window.dispatchEvent(new CustomEvent("signals:latest", { detail: j.latest ?? null })); // the board refreshes on a new ping
         if (stop) return;
         setNow(Date.now() / 1000);
         // in this browser's clock: when the Mac last checked = now − (time since the beat arrived + its own lag)

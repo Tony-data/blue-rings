@@ -182,6 +182,8 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people }:
                     <a className="text-blue underline" target="_blank" rel="noreferrer"
                       href={`https://github.com/Tony-data/Polymarket-Tools/commit/${b.version}`}>{b.version}</a></>}
                   {b.started && <>, started {at(b.started)}</>}
+                  {" · "}{b.autobuy ? <span className="text-blue">buys approved pings</span>
+                    : b.autobuy === false ? "watch only (no Polymarket key)" : "update it to see if it can buy"}
                 </p>
                 {watcher.requested && (!b.started || watcher.requested > b.started) && !b.updateError && (
                   <p className="text-muted">Restart requested {at(watcher.requested)}: waiting for this computer.</p>

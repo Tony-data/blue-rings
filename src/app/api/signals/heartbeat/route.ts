@@ -12,7 +12,7 @@ export type Heartbeat = {
   at: number; ago: number | null; error: string | null; wallets: number;
   version: string | null; started: number | null; updateError: string | null; // running commit, start, last update failure
   host: string | null; // which computer: Tony's Mac or Ando's backup PC
-  autobuy?: boolean; // this computer has the Polymarket key, so it buys approved pings
+  autobuy?: boolean | null; // this computer has the Polymarket key, so it buys approved pings (null: too old to say)
 };
 /** The latest heartbeat from each watcher, by host; ones silent for a week are dropped. */
 export type Watchers = Record<string, Heartbeat>;
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     started: num(b.started),
     updateError: text(b.update_error, 300),
     host: text(b.host, 60),
-    autobuy: b.autobuy === true,
+    autobuy: typeof b.autobuy === "boolean" ? b.autobuy : null,
   };
   // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watchers" keeps each one
   await setSetting("heartbeat", JSON.stringify(beat));
@@ -59,9 +59,11 @@ export async function POST(request: Request) {
 
 export async function GET() {
   if (!(await currentUser())) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const raw = await getSetting("heartbeat");
+  const sql = await db();
+  const [raw, rows] = await Promise.all([getSetting("heartbeat"), sql`select max(id) as latest from sig_pings`]);
+  const latest = (rows[0]?.latest as number | null) ?? null;
   return Response.json(
-    { now: Date.now() / 1000, beat: raw ? (JSON.parse(raw) as Heartbeat) : null },
+    { now: Date.now() / 1000, beat: raw ? (JSON.parse(raw) as Heartbeat) : null, latest }, // latest: newest ping id
     { headers: { "Cache-Control": "no-store" } },
   );
 }

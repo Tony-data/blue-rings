@@ -6,7 +6,8 @@ import { timingSafeEqual } from "node:crypto";
 import { db, getSetting } from "@/lib/signals/db";
 import type { Watchers } from "@/app/api/signals/heartbeat/route";
 import { sha256 } from "@/lib/signals/crypto";
-import { decide, whyNotNow } from "@/lib/signals/pings";
+import { decide, pingById, whyNotNow } from "@/lib/signals/pings";
+import { stakeFor } from "@/lib/signals/prices";
 import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
 
 type Update = {
@@ -63,7 +64,8 @@ export async function POST(request: Request) {
       // only a watcher with the Polymarket key buys; say so plainly when none is live (orders expire after 15 min)
       const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
       const buyer = Object.values(watchers).some((w) => w.autobuy && Date.now() / 1000 - w.at < 120);
-      const approved = buyer ? "Approved: buying $50" : "Approved, but NOT bought: no computer is set up to buy";
+      const stake = stakeFor((await pingById(Number(m[2])))?.price ?? null);
+      const approved = buyer ? `Approved: buying $${stake}` : "Approved, but NOT bought: no computer is set up to buy";
       text = first ? (status === "approved" ? approved : "Skipped") : "You already decided this one";
       if (first) await markMessageDecided(Number(m[2]), user.id, status, user.name);
     }

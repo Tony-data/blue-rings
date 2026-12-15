@@ -63,16 +63,18 @@ export async function livePrices(tokenIds: string[]): Promise<{ prices: Record<s
   return { prices: out, asOf: Date.now() / 1000 };
 }
 
-export const ORDER_USD = 50;
+/** Dollars per approved ping: more where the backtest made most of its money (10-50¢), less elsewhere; the watcher's
+ *  alerts/autobuy.py stake() must match. Round 4 (Dec 2026): +36% / +41% profit vs a flat stake, deeper drawdowns. */
+export const stakeFor = (price: number | null) => (price !== null && price >= 0.1 && price <= 0.5 ? 75 : 37.5);
 
 /**
  * The link the website's Approve opens: that market's own page with the outcome and amount in the #bluerings fragment,
  * which the Blue Rings Chrome extension (extension/ in Polymarket-Tools) reads to select the outcome and type the
  * amount; you click Buy. Without the market's slug the event page can't say which market, so no pre-fill.
  */
-export function orderUrl(url: string, outcome: string | null, live: Live | undefined) {
+export function orderUrl(url: string, outcome: string | null, live: Live | undefined, price: number | null) {
   if (!live?.slug || !outcome || !/^https:\/\/polymarket\.com\/event\/[^/?#]+$/.test(url)) return url;
-  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${ORDER_USD}`;
+  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${stakeFor(price)}`;
 }
 
 /** Is a ping still worth acting on, and if not, why. Also what $1,000 bought at the ping (+1¢ cost) is worth now. */
