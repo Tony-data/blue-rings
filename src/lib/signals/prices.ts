@@ -79,7 +79,7 @@ export function orderUrl(url: string, outcome: string | null, live: Live | undef
 export const COPY_USD = 1000;
 const COST = 0.01;
 const TOO_FAR = 0.05; // the same 5¢ the watcher's order-book check allows
-const MAX_AGE_S = 24 * 3600; // the helper ignores approvals older than a day
+const MAX_AGE_S = 15 * 60; // real pings bought 15 min after the trade lose money on Results: past that, nothing to act on
 
 export function assess(
   p: { side: string | null; price: number | null; tradeTs: number; grade: string | null },
@@ -92,7 +92,7 @@ export function assess(
   let late: string | null = null;
   if (!buy) late = p.side === "SELL" ? "A sell: nothing to copy" : null;
   else if (live?.closed) late = "Market has closed";
-  else if (nowS - p.tradeTs > MAX_AGE_S) late = "Over a day old";
+  else if (nowS - p.tradeTs > MAX_AGE_S) late = "Over 15 minutes old: past the window where pings have made money";
   else if (live && live.price - p.price! >= TOO_FAR)
     late = `Too late: up ${Math.round((live.price - p.price!) * 100)}¢ since the ping`;
   return { late, pnl, entry };
