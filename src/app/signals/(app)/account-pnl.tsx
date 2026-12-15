@@ -33,10 +33,11 @@ export async function AccountPnl() {
       {bets === null ? <p className="mt-2 text-muted">Polymarket can&apos;t be read right now.</p>
         : !bets.length ? <p className="mt-2 text-muted">None open.</p> : (
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm tabular">
+          <table className="w-full min-w-[720px] text-sm tabular">
             <thead className="text-left text-muted">
               <tr><th className="py-2 pr-3 font-normal">Bet</th><th className="pr-3 text-right font-normal">Shares</th>
-                <th className="pr-3 text-right font-normal">Bought at</th><th className="pr-3 text-right font-normal">Now</th>
+                <th className="pr-3 text-right font-normal">You bought at</th><th className="pr-3 text-right font-normal">Wallet bought at</th>
+                <th className="pr-3 text-right font-normal">Now</th>
                 <th className="pr-3 text-right font-normal">Worth</th><th className="text-right font-normal">P&amp;L</th></tr>
             </thead>
             <tbody>
@@ -47,6 +48,7 @@ export async function AccountPnl() {
                     <span className="block text-xs text-muted">{copied(b)}</span></td>
                   <td className="pr-3 text-right">{b.current_size.toFixed(1)}</td>
                   <td className="pr-3 text-right">{(b.avg_price * 100).toFixed(1)}¢</td>
+                  <td className="pr-3 text-right text-muted">{b.wprice === null ? "—" : `${(b.wprice * 100).toFixed(1)}¢`}</td>
                   <td className="pr-3 text-right">{(b.current_price * 100).toFixed(1)}¢</td>
                   <td className="pr-3 text-right">${b.current_value.toFixed(2)}</td>
                   <td className="text-right font-medium" style={heat(b.total_cost_usdc ? (b.pnl / b.total_cost_usdc) * 100 : b.pnl >= 0 ? 1 : -1)}>

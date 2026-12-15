@@ -116,17 +116,18 @@ export async function pnlHistory(): Promise<{ pts: { t: number; v: number }[]; d
 /** The wallet(s) each position copied: the latest buy ping on its outcome at or before our first buy (null: bought
  *  without a ping), and lag = seconds from that wallet's buy to our first buy. */
 // ponytail: every buy ping of the held tokens, newest first; fine while the account holds dozens, not thousands
-type Copied = { wallet: string | null; lag: number | null };
+type Copied = { wallet: string | null; lag: number | null; wprice: number | null }; // wprice: the wallet's average price in that ping
 async function followed(ps: Pos[]): Promise<Record<string, Copied>> {
   const out: Record<string, Copied> = {};
   if (!ps.length) return out;
   const sql = await db();
-  const rows = (await sql`select token_id, wallets, trade_ts from sig_pings
-    where side = 'BUY' and token_id = any(${ps.map((p) => p.token_id)}) order by trade_ts desc`) as { token_id: string; wallets: string | null; trade_ts: number }[];
+  const rows = (await sql`select token_id, wallets, trade_ts, price from sig_pings
+    where side = 'BUY' and token_id = any(${ps.map((p) => p.token_id)}) order by trade_ts desc`) as { token_id: string; wallets: string | null; trade_ts: number; price: number | null }[];
   for (const p of ps) {
     // a minute's slack: the buy can be stamped a little before the ping reached the site
     const r = rows.find((x) => x.token_id === p.token_id && (!p.first_entry_at || Number(x.trade_ts) <= p.first_entry_at + 60));
-    out[p.token_id] = { wallet: r?.wallets ?? null, lag: r && p.first_entry_at ? Math.max(0, p.first_entry_at - Number(r.trade_ts)) : null };
+    out[p.token_id] = { wallet: r?.wallets ?? null, lag: r && p.first_entry_at ? Math.max(0, p.first_entry_at - Number(r.trade_ts)) : null,
+      wprice: r?.price == null ? null : Number(r.price) };
   }
   return out;
 }
