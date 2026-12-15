@@ -11,7 +11,7 @@ import { TAKE } from "@/lib/signals/research-take";
 import { decideAction, researchAction } from "../actions";
 
 const REFRESH_MS = 10_000;
-const TABS = ["Waiting", "Missed", "Approved", "Skipped", "Good", "Bad", "All"] as const;
+const TABS = ["Waiting", "Missed", "Finished", "Approved", "Skipped", "Good", "Bad", "All"] as const;
 type Tab = (typeof TABS)[number];
 
 const VERDICT: Record<string, { label: string; cls: string }> = {
@@ -85,7 +85,9 @@ function history(p: Seen): { what: string; s: Stat } | null {
 function matches(p: Seen, tab: Tab) {
   const open = p.status === null && p.grade !== "thin" && !p.hold;
   if (tab === "Waiting") return open && !p.late;
-  if (tab === "Missed") return open && !!p.late && p.side === "BUY"; // too late now: what it would have made
+  const finished = !!p.live && (p.live.closed || (!!p.live.end && p.live.end < p.nowS)); // resolved, or past its end date
+  if (tab === "Missed") return open && !!p.late && p.side === "BUY" && !finished; // too late now, market still open
+  if (tab === "Finished") return open && p.side === "BUY" && finished; // not acted on, and the market is over
 
   if (tab === "Approved") return p.status === "approved";
   if (tab === "Skipped") return p.status === "skipped";

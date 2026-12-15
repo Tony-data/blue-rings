@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const sql = await db();
   const orders = await sql`
     select p.id as ping_id, p.token_id, p.price, p.title, p.outcome from sig_orders o join sig_pings p on p.id = o.ping_id
-    where o.status = 'queued' and o.created > now() - interval '1 day' order by o.created limit 20`;
+    where o.status = 'queued' and o.created > now() - interval '15 minutes' order by o.created limit 20`;
   // an owner pressed "Update & restart watcher": the Mac acts on a request newer than its own start
   return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null, orders });
 }
