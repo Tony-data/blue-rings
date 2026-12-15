@@ -8,9 +8,12 @@ const API = "https://data-api.polymarket.com/v2";
 async function get(path: string) {
   // fresh every time: no Vercel cache writes (the board refreshes every 10 s)
   const res = await fetch(`${API}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
-  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  if (!res.ok) throw new Error(`${path.split("?")[0]} answered HTTP ${res.status}`);
   return res.json();
 }
+
+/** Why the last read of the account failed, for the board's "can't be read" line (null: it worked). */
+export let lastError: string | null = null;
 
 export type Pos = {
   token_id: string; title: string; outcome: string; current_price: number; current_size: number;
@@ -22,11 +25,18 @@ export type Trade = { side: string; token_id: string; price: number; size: numbe
 /** Every position the account has held (open and closed). */
 export const accountPositions = cache(async (): Promise<Pos[]> => {
   // ponytail: first 500 of each kind; page with next_cursor if the account ever holds more
-  const [open, closed] = await Promise.all([
-    get(`positions?user=${ACCOUNT}&status=OPEN&limit=500`),
-    get(`positions?user=${ACCOUNT}&status=CLOSED&limit=500`),
-  ]);
-  return [...(open.data ?? []), ...(closed.data ?? [])];
+  try {
+    const [open, closed] = await Promise.all([
+      get(`positions?user=${ACCOUNT}&status=OPEN&limit=500`),
+      get(`positions?user=${ACCOUNT}&status=CLOSED&limit=500`),
+    ]);
+    lastError = null;
+    return [...(open.data ?? []), ...(closed.data ?? [])];
+  } catch (err) {
+    lastError = err instanceof Error ? `${err.name === "TimeoutError" ? "timed out" : err.message}` : String(err);
+    console.error("account positions", err);
+    throw err;
+  }
 });
 
 /** The account's own fills, newest first (maker and taker). */
