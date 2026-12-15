@@ -1,6 +1,6 @@
 /** Server only: the shared trading account's real P&L from Polymarket, live, plus hourly snapshots for the curve. */
 import { cache } from "react";
-import { db } from "./db";
+import { db, getSetting } from "./db";
 
 export const ACCOUNT = "0x1bbb8ac23b6a3c668a680ff0de8f4ad80157f958"; // the trading account (a public address)
 const API = "https://data-api.polymarket.com/v2";
@@ -15,6 +15,7 @@ async function get(path: string) {
 export type Pos = {
   token_id: string; title: string; outcome: string; current_price: number; current_size: number;
   current_value: number; total_pnl: number; entry_fees_usdc: number | null;
+  avg_price: number; status: string; slug: string | null; event_slug: string | null; total_cost_usdc: number | null;
 };
 export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
 
@@ -92,4 +93,51 @@ export async function pnlHistory(): Promise<{ pts: { t: number; v: number }[]; d
         order by t desc limit 1`,
   ]);
   return { pts: pts as { t: number; v: number }[], dayStart: (base[0]?.pnl as number | undefined) ?? 0 };
+}
+
+/** Positions still held, biggest first, each with its P&L after entry fees. Null when Polymarket can't be read. */
+export async function openBets(): Promise<(Pos & { pnl: number; url: string })[] | null> {
+  try {
+    return (await accountPositions())
+      .filter((p) => p.status === "OPEN" && p.current_size > 0)
+      .sort((a, b) => b.current_value - a.current_value)
+      .map((p) => ({ ...p, pnl: netPnl(p),
+        url: p.event_slug ? `https://polymarket.com/event/${p.event_slug}${p.slug ? `/${p.slug}` : ""}` : "https://polymarket.com/portfolio" }));
+  } catch {
+    return null;
+  }
+}
+
+export type OpenOrder = { id: string | null; token_id: string; side: string | null; price: number; size: number; matched: number;
+  outcome: string | null; created: string | null; title: string | null; url: string | null };
+
+/** The account's resting orders as the buying watcher last read them (it needs the key; Polymarket doesn't publish
+ *  them), with each market's question. `at`: when it read them; null if no buyer has reported yet. Plus the
+ *  website's own approved pings still waiting for the buyer. */
+export async function openOrders(): Promise<{ at: number | null; orders: OpenOrder[]; queued: { title: string | null; outcome: string | null; since: number }[] }> {
+  const raw = await getSetting("open_orders");
+  const got = raw ? (JSON.parse(raw) as { at: number; orders: Omit<OpenOrder, "title" | "url">[] }) : null;
+  const ids = [...new Set((got?.orders ?? []).map((o) => o.token_id))];
+  const markets: Record<string, { title: string; url: string | null }> = {};
+  if (ids.length) {
+    try {
+      const q = new URLSearchParams(ids.map((id) => ["clob_token_ids", id]));
+      q.set("limit", String(2 * ids.length));
+      const res = await fetch(`https://gamma-api.polymarket.com/markets?${q}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+      for (const m of res.ok ? ((await res.json()) as { question: string; slug: string; clobTokenIds: string; events?: { slug: string }[] }[]) : [])
+        for (const t of JSON.parse(m.clobTokenIds ?? "[]") as string[])
+          markets[t] = { title: m.question, url: m.events?.[0]?.slug ? `https://polymarket.com/event/${m.events[0].slug}/${m.slug}` : null };
+    } catch {
+      // no titles: rows show the outcome and price only
+    }
+  }
+  const sql = await db();
+  const queued = (await sql`select p.title, p.outcome, extract(epoch from o.created)::float as since
+    from sig_orders o join sig_pings p on p.id = o.ping_id where o.status in ('queued', 'sending') order by o.created`) as
+    { title: string | null; outcome: string | null; since: number }[];
+  return {
+    at: got?.at ?? null,
+    orders: (got?.orders ?? []).map((o) => ({ ...o, title: markets[o.token_id]?.title ?? null, url: markets[o.token_id]?.url ?? null })),
+    queued,
+  };
 }

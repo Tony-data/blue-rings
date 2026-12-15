@@ -47,6 +47,14 @@ export async function POST(request: Request) {
   all[beat.host ?? "watcher"] = beat;
   for (const [h, w] of Object.entries(all)) if (beat.at - w.at > 7 * 86_400) delete all[h];
   await setSetting("watchers", JSON.stringify(all));
+  if (Array.isArray(b.open_orders)) { // the buyer reads the account's resting orders once a minute (needs its key)
+    const orders = b.open_orders.slice(0, 50).flatMap((o: Record<string, unknown>) =>
+      typeof o?.token_id === "string" && num(o.price) !== null && num(o.size) !== null
+        ? [{ id: text(o.id, 100), token_id: o.token_id.slice(0, 100), side: text(o.side, 10), price: num(o.price),
+             size: num(o.size), matched: num(o.matched) ?? 0, outcome: text(o.outcome, 100), created: text(o.created, 40) }]
+        : []);
+    await setSetting("open_orders", JSON.stringify({ at: beat.at, host: beat.host, orders }));
+  }
   after(() => maybeSendReport().catch((err) => console.error("daily report failed", err))); // 11pm Sydney
   after(() => sweep().catch((err) => console.error("auto-buy sweep failed", err))); // expire, drop, down/back alerts
   after(() => snapshotPnl().catch((err) => console.error("P&L snapshot failed", err))); // hourly, for the board's curve
