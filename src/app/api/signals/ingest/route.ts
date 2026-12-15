@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       : now.why ? `Can't be approved: ${now.why}`
       : now.queued ? `🤖 Auto-buying $${now.queued}`
       : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway"
-      : now.manual ? `Auto-buy skips ${wallets}: Approve to buy it` : null;
+      : now.manual ? `${now.manual}: Approve to buy it` : null;
     if (now?.queued && tokenId) order = { ping_id: id, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), title: str(b.title, 500), outcome: str(b.outcome, 200) };
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
       await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
