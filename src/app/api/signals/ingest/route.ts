@@ -66,11 +66,11 @@ export async function POST(request: Request) {
   const hold = repeat ? "Adding to position: only the first buy per market is approvable" : str(b.hold, 200);
   const rows = (await sql`
     insert into sig_pings (source_id, trade_ts, kind, headline, body, url, wallets, side, outcome, title, price, usd,
-      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold, dedupe)
+      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold, dedupe, last_fill)
     values (${sourceId}, ${tradeTs}, ${kind}, ${headline}, ${body}, ${url}, ${wallets}, ${side},
       ${str(b.outcome, 200)}, ${str(b.title, 500)}, ${num(b.price)}, ${num(b.usd)}, ${tokenId},
       ${str(b.condition_id, 100)}, ${str(b.grade, 20)}, ${num(b.score)}, ${JSON.stringify(why)}::jsonb, ${num(b.price_now)},
-      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${hold}, ${dedupe})
+      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${hold}, ${dedupe}, ${num(b.last_fill)})
     on conflict do nothing returning id`) as { id: number }[]; // a taken source_id or dedupe: already have it
 
   const id = rows[0]?.id;
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   }
   // An auto-buy queued for this trade goes straight back to the watcher, so the buyer starts now instead of at its next
   // heartbeat (up to 10 s later). Its claim (api/signals/orders) still makes sure only one watcher buys it.
-  type Order = { ping_id: number; token_id: string; price: number | null; title: string | null; outcome: string | null };
+  type Order = { ping_id: number; token_id: string; price: number | null; last_fill: number | null; title: string | null; outcome: string | null };
   let order: Order | null = null;
   if (id && b.notify === true) {
     // a buy: check it like the Waiting tab does; buttons only if it passes, and auto-buy (if on) queues it now
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       : now.queued ? `🤖 Auto-buying $${now.queued}`
       : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway"
       : now.manual ? `Auto-buy skips ${wallets}: Approve to buy it` : null;
-    if (now?.queued && tokenId) order = { ping_id: id, token_id: tokenId, price: num(b.price), title: str(b.title, 500), outcome: str(b.outcome, 200) };
+    if (now?.queued && tokenId) order = { ping_id: id, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), title: str(b.title, 500), outcome: str(b.outcome, 200) };
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
       await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
         { note, approvable: !!now && !now.why && !now.queued });
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     });
   } else if (!id && kind === "trade" && side === "BUY") {
     // the other watcher sent this trade first: hand over the auto-buy it queued, in case this one is the buyer
-    order = ((await sql`select p.id as ping_id, p.token_id, p.price, p.title, p.outcome
+    order = ((await sql`select p.id as ping_id, p.token_id, p.price, p.last_fill, p.title, p.outcome
                         from sig_orders o join sig_pings p on p.id = o.ping_id
                         where (p.source_id = ${sourceId} or p.dedupe = ${dedupe}) and o.status = 'queued'
                           and o.created > now() - interval '15 minutes' limit 1`) as Order[])[0] ?? null;

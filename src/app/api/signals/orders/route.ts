@@ -25,10 +25,11 @@ export async function POST(request: Request) {
     return Response.json({ ok: won.length === 1 });
   }
   if (b.status !== "filled" && b.status !== "failed") return Response.json({ error: "bad status" }, { status: 400 });
-  const [usd, shares] = [num(b.usd), num(b.shares)];
+  const [usd, shares, ask] = [num(b.usd), num(b.shares), num(b.book_ask)];
   const rows = (await sql`
     update sig_orders o set status = ${b.status}, usd = ${usd}, shares = ${shares}, order_id = ${text(b.order_id, 100)},
-      error = ${text(b.error, 300)}, updated = now()
+      error = ${text(b.error, 300)}, updated = now(),
+      ask_at_buy = coalesce(${ask !== null && ask > 0 && ask < 1 ? ask : null}, o.ask_at_buy)
     from sig_pings p where o.ping_id = ${pingId} and p.id = o.ping_id
       and (o.status = 'sending' or (${b.status} = 'filled' and o.status = 'failed')) -- a late fill beats "no answer"
     returning p.title, p.outcome, p.url, p.price, o.via`) as
