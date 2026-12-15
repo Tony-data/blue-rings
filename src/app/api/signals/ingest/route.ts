@@ -5,6 +5,7 @@
 import { after } from "next/server";
 import { db } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
+import { onNewPing } from "@/lib/signals/autobuy";
 import { sendPing } from "@/lib/signals/phone";
 import type { Reason } from "@/lib/signals/pings";
 import { autoResearch, researchPing } from "@/lib/signals/research";
@@ -77,7 +78,14 @@ export async function POST(request: Request) {
     after(() => researchPing(id)); // after the response, so the watcher and the phone ping aren't held up
   }
   if (id && b.notify === true) {
-    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side });
+    // a buy: check it like the Waiting tab does; buttons only if it passes, and auto-buy (if on) queues it now
+    const now = kind === "trade" && side === "BUY" && !hold ? await onNewPing(id, num(b.price)) : null;
+    const note = !now ? hold
+      : now.why ? `Can't be approved: ${now.why}`
+      : now.queued ? `🤖 Auto-buying $${now.queued}`
+      : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway" : null;
+    await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
+      { note, approvable: !!now && !now.why && !now.queued });
     await sql`update sig_pings set notified = true where id = ${id}`;
   }
   return Response.json({ id: id ?? null, duplicate: !id });

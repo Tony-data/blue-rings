@@ -10,6 +10,7 @@ import {
   macCodeAction,
   makeOwnerAction,
   restartWatcherAction,
+  autoBuyAction,
   saveBotAction,
   savePushoverAppAction,
   linkTelegramAction,
@@ -47,16 +48,19 @@ function Block({ index, title, children }: { index: string; title: string; child
 }
 
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
+export type Fills = { n: number; usd: number; over: number; auto: number };
+type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: number } | null;
 
 type Watcher = { beats: (Heartbeat & { live: boolean })[]; requested: number | null } | null;
 
 const at = (s: number) => new Date(s * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 
-export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people }: {
-  user: User; bot: boolean; pushoverApp: boolean; keys: Key[]; watcher: Watcher; people: Person[];
+export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, auto }: {
+  user: User; bot: boolean; pushoverApp: boolean; keys: Key[]; watcher: Watcher; people: Person[]; auto: Auto;
 }) {
   const [owner, makeOwner, ownerPending] = useActionState(makeOwnerAction, initial);
   const [restart, sendRestart, restartPending] = useActionState(restartWatcherAction, initial);
+  const [ab, saveAb, abPending] = useActionState(autoBuyAction, initial);
   const [tg, linkTg, tgPending] = useActionState(linkTelegramAction, initial);
   const [test, sendTest, testPending] = useActionState(testPingAction, initial);
   const [po, savePo] = useActionState(pushoverAction, initial);
@@ -199,6 +203,36 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people }:
               <button className={solid} disabled={restartPending}>{restartPending ? "Sending…" : "Update & restart watcher"}</button>
             </form>
             <Note s={restart} />
+          </Block>
+
+          <Block index="05 / Owner" title="Auto-buy">
+            <p>
+              Telegram Approve always buys ($75 at 10–50¢, $37.50 otherwise). With this on, a ping that passes every
+              Waiting check is bought the moment it arrives, without a tap; its Telegram message says
+              “🤖 Auto-buying”. The cap counts auto-buys over the last 24 hours; past it, pings wait for Approve.
+            </p>
+            <form action={saveAb} className="mt-4 flex flex-wrap items-end gap-4">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="on" defaultChecked={auto?.on} className="size-5" />
+                <span>Buy without a tap</span>
+              </label>
+              <label>
+                <span className="eyebrow text-muted">Daily cap ($)</span>
+                <input name="cap" type="number" min={0} step={1} defaultValue={auto?.cap ?? 300} className={input} />
+              </label>
+              <button className={solid} disabled={abPending}>{abPending ? "Saving…" : "Save"}</button>
+            </form>
+            <Note s={ab} />
+            {auto && (
+              <p className="text-sm text-muted">
+                {auto.on ? `Auto-bought $${auto.spent.toFixed(2)} of $${auto.cap} in the last 24 hours. ` : ""}
+                {auto.fills?.n
+                  ? `Real buys so far: ${auto.fills.n} (${auto.fills.auto} without a tap), $${auto.fills.usd.toFixed(2)} spent, ` +
+                    `filled on average ${(auto.fills.over * 100).toFixed(1)}¢ ${auto.fills.over >= 0 ? "above" : "below"} the ping price. `
+                  : "No real buys yet. "}
+                {auto.failed ? `${auto.failed} didn't go through (each one's reason was sent on Telegram).` : ""}
+              </p>
+            )}
           </Block>
 
           <Block index="05 / Owner" title="Telegram bot">

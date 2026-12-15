@@ -30,13 +30,16 @@ export async function POST(request: Request) {
     update sig_orders o set status = ${b.status}, usd = ${usd}, shares = ${shares}, order_id = ${text(b.order_id, 100)},
       error = ${text(b.error, 300)}, updated = now()
     from sig_pings p where o.ping_id = ${pingId} and o.status = 'sending' and p.id = o.ping_id
-    returning p.title, p.outcome, p.url`) as { title: string | null; outcome: string | null; url: string }[];
+    returning p.title, p.outcome, p.url, p.price, o.via`) as
+    { title: string | null; outcome: string | null; url: string; price: number | null; via: string | null }[];
   const p = rows[0];
   if (p) {
     const what = `${p.outcome ?? "?"} · ${p.title ?? ""}`.trim();
     await telegramAll(b.status === "filled"
       ? usd && shares
-        ? `💸 Bought $${usd.toFixed(2)} of ${what} at ${cents(usd / shares)} (${shares.toFixed(1)} shares)\n${p.url}`
+        ? `💸 ${p.via === "auto" ? "Auto-bought" : "Bought"} $${usd.toFixed(2)} of ${what} at ${cents(usd / shares)}` +
+          (p.price !== null ? ` (ping ${cents(p.price)}, ${usd / shares >= p.price ? "+" : "−"}${cents(Math.abs(usd / shares - p.price))})` : "") +
+          ` · ${shares.toFixed(1)} shares\n${p.url}`
         : `💸 Order sent for ${what}: Polymarket is still matching it, check the position.\n${p.url}`
       : `⚠️ Didn't buy ${what}: ${text(b.error, 300) ?? "unknown error"}\n${p.url}`);
   }

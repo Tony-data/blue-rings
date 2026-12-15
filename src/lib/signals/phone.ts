@@ -73,7 +73,12 @@ export async function telegramAll(text: string) {
 }
 
 /** Sends a new ping to everyone who linked a phone. Failures are logged, never thrown: the ping is stored either way. */
-export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons" | "hold" | "side">) {
+/**
+ * `note` goes under the message (why it can't be approved, or that auto-buy is buying it). Approve/Skip buttons only
+ * when `approvable`: a buy that passes every Waiting check right now and isn't already being bought.
+ */
+export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons" | "hold" | "side">,
+  { note = p.hold, approvable = !p.hold && p.side !== "SELL" }: { note?: string | null; approvable?: boolean } = {}) {
   const sql = await db();
   const users = (await sql`select id, telegram_chat_id, pushover_user from sig_users`) as {
     id: number;
@@ -87,12 +92,13 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
         try {
           const r = await telegram("sendMessage", {
             chat_id: u.telegram_chat_id,
-            text: (messageText(p, p.reasons) + (p.hold ? `\n\n${p.hold}` : "")).slice(0, 4000),
-            ...(p.hold || p.side === "SELL" ? {} : { reply_markup: buttons(p.id) }), // held pings and sells: information only
+            text: (messageText(p, p.reasons) + (note ? `\n\n${note}` : "")).slice(0, 4000),
+            ...(approvable ? { reply_markup: buttons(p.id) } : {}), // everything else: information only
             link_preview_options: { is_disabled: true },
           });
           if (r.ok && r.result) {
-            await sql`insert into sig_tg_messages values (${p.id}, ${u.id}, ${u.telegram_chat_id}, ${r.result.message_id})
+            await sql`insert into sig_tg_messages (ping_id, user_id, chat_id, message_id, closed)
+                      values (${p.id}, ${u.id}, ${u.telegram_chat_id}, ${r.result.message_id}, ${!approvable})
                       on conflict do nothing`;
           } else console.error("telegram send failed", r.description);
         } catch (err) {
@@ -126,15 +132,19 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
 
 /** After a decision (from anywhere), update that person's Telegram message so it can't be tapped again. */
 export async function markMessageDecided(pingId: number, userId: number, status: string, who: string, note?: string) {
+  await closeMessage(pingId, userId, note ?? (status === "approved" ? `✅ Approved by ${who}` : `Skipped by ${who}`));
+}
+
+/** Rewrites a ping's Telegram message for one person with `verdict` under it and no buttons. */
+export async function closeMessage(pingId: number, userId: number, verdict: string) {
   if (!(await telegramConfigured())) return;
   const sql = await db();
   const rows = (await sql`
-    select m.chat_id, m.message_id, p.grade, p.headline, p.body, p.url, p.reasons
-    from sig_tg_messages m join sig_pings p on p.id = m.ping_id
-    where m.ping_id = ${pingId} and m.user_id = ${userId}`) as Record<string, unknown>[];
+    update sig_tg_messages m set closed = true from sig_pings p
+    where m.ping_id = ${pingId} and m.user_id = ${userId} and p.id = m.ping_id
+    returning m.chat_id, m.message_id, p.grade, p.headline, p.body, p.url, p.reasons`) as Record<string, unknown>[];
   const m = rows[0];
   if (!m) return;
-  const verdict = note ?? (status === "approved" ? `✅ Approved by ${who}` : `Skipped by ${who}`);
   await telegram("editMessageText", {
     chat_id: m.chat_id,
     message_id: m.message_id,

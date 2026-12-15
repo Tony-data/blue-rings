@@ -35,6 +35,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     rows: [
       ["Only a wallet's first buy ping in each market (outcome) can be approved.", "watch.py · held()"],
       ["Waiting shows only pings that pass every check when you look: first buy, over 10¢, ends within 30 days and not past its end, under 99¢, within 5¢ of the ping, under 15 minutes old (Results lose money past that), and the wallet still holds. A Telegram Approve not bought within 15 minutes (the Mac was off) is dropped. The rest move to Missed with the reason (Finished once the market is resolved or past its end), and tapping Approve on Telegram refuses them (\"Not bought: …\") instead of buying.", "prices.ts · notNow()"],
+      ["Telegram shows Approve only on a buy that passes those checks when it arrives; others say why not. After 15 minutes an untapped message turns to \"Expired\". With Auto-buy on (Settings, owners), a passing buy is bought on arrival without a tap, up to the daily cap.", "autobuy.ts · onNewPing(), sweep()"],
       ["Held: Adding to position, the same wallet buying more of an outcome it already pinged.", "watch.py · held()"],
       ["Held: Longshot, a buy at 10¢ or less.", "rules.py · longshot = 0.10"],
       ["\"N wallets agree\" pings buzz phones but can't be approved: same bet as the earlier pings.", "watch.py · CLUSTER_HOLD"],
