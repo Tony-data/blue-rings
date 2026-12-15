@@ -13,7 +13,7 @@ const blend = (stops: RGB[]) =>
     return `rgba(${c[0]},${c[1]},${c[2]},0.7)`;
   });
 const CALM_LIGHT = blend([[14, 23, 30], [1, 73, 253], [127, 164, 255]]);
-const CALM_DARK = blend([[200, 206, 202], [31, 91, 255], [127, 164, 255]]);
+const CALM_DARK = blend([[205, 205, 205], [31, 91, 255], [127, 164, 255]]);
 // Rings near the pointer "flash" like a blue-ringed octopus.
 const FLASH = "rgba(1,73,253,1)";
 
