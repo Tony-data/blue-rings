@@ -29,7 +29,8 @@ export async function POST(request: Request) {
   const rows = (await sql`
     update sig_orders o set status = ${b.status}, usd = ${usd}, shares = ${shares}, order_id = ${text(b.order_id, 100)},
       error = ${text(b.error, 300)}, updated = now()
-    from sig_pings p where o.ping_id = ${pingId} and o.status = 'sending' and p.id = o.ping_id
+    from sig_pings p where o.ping_id = ${pingId} and p.id = o.ping_id
+      and (o.status = 'sending' or (${b.status} = 'filled' and o.status = 'failed')) -- a late fill beats "no answer"
     returning p.title, p.outcome, p.url, p.price, o.via`) as
     { title: string | null; outcome: string | null; url: string; price: number | null; via: string | null }[];
   const p = rows[0];
