@@ -58,7 +58,7 @@ export function PnlCurve({ pts: all }: { pts: Pt[] }) {
         <div className="tabular">
           <p className={`display text-3xl leading-none ${shown.v >= 0 ? "text-green" : "text-red"}`}>{money(shown.v)}</p>
           <p className="mt-1 text-sm text-muted">
-            {hover === null ? `${money(change)} over ${range === "ALL" ? "all time" : range}` : when(shown.t)}
+            {hover === null ? `${money(change)} ${range === "ALL" ? `since ${when(pts[0].t)}` : `over ${range}`}` : when(shown.t)}
           </p>
         </div>
         <div role="tablist" aria-label="Time range" className="flex gap-1">
