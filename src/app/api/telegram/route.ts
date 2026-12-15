@@ -60,12 +60,18 @@ export async function POST(request: Request) {
         await telegram("answerCallbackQuery", { callback_query_id: q.id, text: `Not bought: ${why}`.slice(0, 200) });
         return Response.json({ ok: true });
       }
+      // an order already there (auto-buy got it, or the other person approved first): say that, don't promise a new buy
+      const [prior] = (await sql`select status, via from sig_orders where ping_id = ${Number(m[2])}`) as
+        { status: string; via: string | null }[];
       const first = await decide(Number(m[2]), user.id, status, "telegram");
       // only a watcher with the Polymarket key buys; say so plainly when none is live (orders expire after 15 min)
       const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
       const buyer = Object.values(watchers).some((w) => w.autobuy && Date.now() / 1000 - w.at < 120);
       const stake = stakeFor((await pingById(Number(m[2])))?.price ?? null);
-      const approved = buyer ? `Approved: buying $${stake}` : "Approved, but NOT bought: no computer is set up to buy";
+      const approved = prior
+        ? `Approved: ${prior.via === "auto" ? "auto-buy" : "an earlier approval"} ${
+            prior.status === "filled" ? "already bought it" : prior.status === "failed" ? "already tried and it didn't go through" : "is already buying it"}`
+        : buyer ? `Approved: buying $${stake}` : "Approved, but NOT bought: no computer is set up to buy";
       text = first ? (status === "approved" ? approved : "Skipped") : "You already decided this one";
       if (first) await markMessageDecided(Number(m[2]), user.id, status, user.name);
     }
