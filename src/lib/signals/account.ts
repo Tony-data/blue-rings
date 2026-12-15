@@ -114,10 +114,11 @@ export async function pnlHistory(): Promise<{ pts: { t: number; v: number }[]; d
 }
 
 /** The wallet(s) each position copied: the latest buy ping on its outcome at or before our first buy (null: bought
- *  without a ping). */
+ *  without a ping), and lag = seconds from that wallet's buy to our first buy. */
 // ponytail: every buy ping of the held tokens, newest first; fine while the account holds dozens, not thousands
-async function followed(ps: Pos[]): Promise<Record<string, string | null>> {
-  const out: Record<string, string | null> = {};
+type Copied = { wallet: string | null; lag: number | null };
+async function followed(ps: Pos[]): Promise<Record<string, Copied>> {
+  const out: Record<string, Copied> = {};
   if (!ps.length) return out;
   const sql = await db();
   const rows = (await sql`select token_id, wallets, trade_ts from sig_pings
@@ -125,25 +126,25 @@ async function followed(ps: Pos[]): Promise<Record<string, string | null>> {
   for (const p of ps) {
     // a minute's slack: the buy can be stamped a little before the ping reached the site
     const r = rows.find((x) => x.token_id === p.token_id && (!p.first_entry_at || Number(x.trade_ts) <= p.first_entry_at + 60));
-    out[p.token_id] = r?.wallets ?? null;
+    out[p.token_id] = { wallet: r?.wallets ?? null, lag: r && p.first_entry_at ? Math.max(0, p.first_entry_at - Number(r.trade_ts)) : null };
   }
   return out;
 }
 
 /** Positions still held, biggest first, each with its P&L after entry fees. Null when Polymarket can't be read. */
-export async function openBets(): Promise<(Pos & { pnl: number; url: string; wallet: string | null })[] | null> {
+export async function openBets(): Promise<(Pos & { pnl: number; url: string } & Copied)[] | null> {
   try {
     const open = (await accountPositions()).filter((p) => p.status === "OPEN" && p.current_size > 0);
     const who = await followed(open);
     return open
       .sort((a, b) => b.current_value - a.current_value)
-      .map((p) => ({ ...p, pnl: netPnl(p), url: marketUrl(p), wallet: who[p.token_id] }));
+      .map((p) => ({ ...p, pnl: netPnl(p), url: marketUrl(p), ...who[p.token_id] }));
   } catch {
     return null;
   }
 }
 
-export type ClosedBet = { token_id: string; title: string; outcome: string; url: string; closed: number | null; wallet: string | null;
+export type ClosedBet = Copied & { token_id: string; title: string; outcome: string; url: string; closed: number | null;
   shares: number; cost: number; paid: number; pnl: number };
 
 /** The betting history: positions sold or settled, newest first. cost includes entry fees; paid = what came back.
@@ -155,7 +156,7 @@ export async function closedBets(): Promise<ClosedBet[] | null> {
     return done
       .map((p) => {
         const shares = p.total_size ?? 0, cost = shares * p.avg_price, pnl = netPnl(p);
-        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed: p.last_event_at, wallet: who[p.token_id],
+        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed: p.last_event_at, ...who[p.token_id],
           shares, cost, paid: cost + pnl, pnl };
       })
       .sort((a, b) => (b.closed ?? 0) - (a.closed ?? 0));

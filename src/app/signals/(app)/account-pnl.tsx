@@ -44,7 +44,7 @@ export async function AccountPnl() {
                 <tr key={b.token_id} className="border-t border-line">
                   <td className="py-2 pr-3"><a className="hover:underline" href={b.url} target="_blank" rel="noreferrer">
                     <b>{b.outcome}</b> · {b.title}</a>
-                    <span className="block text-xs text-muted">{b.wallet ? `Copied ${b.wallet}` : "Bought by hand"}</span></td>
+                    <span className="block text-xs text-muted">{copied(b)}</span></td>
                   <td className="pr-3 text-right">{b.current_size.toFixed(1)}</td>
                   <td className="pr-3 text-right">{(b.avg_price * 100).toFixed(1)}¢</td>
                   <td className="pr-3 text-right">{(b.current_price * 100).toFixed(1)}¢</td>
@@ -77,6 +77,13 @@ export async function AccountPnl() {
   );
 }
 
+/** "Copied Car, 2 min after Car bought": the wallet we followed and how long after its buy ours went through. */
+const copied = (b: { wallet: string | null; lag: number | null }) => {
+  if (!b.wallet) return "Bought by hand";
+  if (b.lag === null) return `Copied ${b.wallet}`;
+  const t = b.lag < 60 ? `${Math.round(b.lag)} s` : b.lag < 3600 ? `${Math.round(b.lag / 60)} min` : b.lag < 172800 ? `${Math.round(b.lag / 3600)} h` : `${Math.round(b.lag / 86400)} days`;
+  return `Copied ${b.wallet}, ${t} after ${b.wallet.includes(",") ? "they" : b.wallet} bought`;
+};
 const pct = (pnl: number, cost: number) => (cost ? (pnl / cost) * 100 : pnl >= 0 ? 1 : -1);
 const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" });
 
@@ -104,7 +111,7 @@ function History({ bets }: { bets: Awaited<ReturnType<typeof closedBets>> }) {
                   <tr key={b.token_id} className="border-t border-line">
                     <td className="py-2 pr-3"><a className="hover:underline" href={b.url} target="_blank" rel="noreferrer">
                       <b>{b.outcome}</b> · {b.title}</a>
-                    <span className="block text-xs text-muted">{b.wallet ? `Copied ${b.wallet}` : "Bought by hand"}</span></td>
+                    <span className="block text-xs text-muted">{copied(b)}</span></td>
                     <td className="pr-3 text-right">{b.closed ? day(b.closed) : "—"}</td>
                     <td className="pr-3 text-right">{b.shares.toFixed(1)}</td>
                     <td className="pr-3 text-right">${b.cost.toFixed(2)}</td>
