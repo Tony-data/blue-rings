@@ -46,9 +46,10 @@ export async function POST(request: Request) {
   const q = u.callback_query;
   const m = /^(approved|skipped):(\d+)$/.exec(q?.data ?? "");
   if (q && m) {
-    const [user] = (await sql`select id, name from sig_users where telegram_chat_id = ${q.from.id}`) as {
+    const [user] = (await sql`select id, name, is_admin from sig_users where telegram_chat_id = ${q.from.id}`) as {
       id: number;
       name: string;
+      is_admin: boolean;
     }[];
     let text = "This chat isn't linked to a Signals account.";
     if (user) {
@@ -68,7 +69,8 @@ export async function POST(request: Request) {
       const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
       const buyer = Object.values(watchers).some((w) => w.autobuy && Date.now() / 1000 - w.at < 120);
       const stake = stakeFor((await pingById(Number(m[2])))?.price ?? null);
-      const approved = prior
+      const approved = !user.is_admin ? "Approved for you (only owners' approvals buy)"
+        : prior
         ? `Approved: ${prior.via === "auto" ? "auto-buy" : "an earlier approval"} ${
             prior.status === "filled" ? "already bought it" : prior.status === "failed" ? "already tried and it didn't go through" : "is already buying it"}`
         : buyer ? `Approved: buying $${stake}` : "Approved, but NOT bought: no computer is set up to buy";

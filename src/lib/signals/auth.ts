@@ -67,25 +67,27 @@ export async function signIn(emailRaw: string, password: string): Promise<SignIn
   const ip = await clientIp();
   const sql = await db();
   const buckets = [`email:${email}`, `ip:${ip}`];
+  // the attempt is written first and counted with the rest: requests in parallel all see each other (Dec 2026 review)
+  const mine = (await sql`insert into sig_login_failures (bucket) values (${buckets[0]}), (${buckets[1]})
+                          returning ctid::text as row`) as { row: string }[];
   const [counts] = (await sql`
     select
       count(*) filter (where bucket = ${buckets[0]})::int as by_email,
       count(*) filter (where bucket = ${buckets[1]})::int as by_ip
     from sig_login_failures
     where bucket = any(${buckets}) and at > now() - interval '15 minutes'`) as { by_email: number; by_ip: number }[];
-  if (counts.by_email >= MAX_FAILS_PER_EMAIL || counts.by_ip >= MAX_FAILS_PER_IP) {
+  if (counts.by_email > MAX_FAILS_PER_EMAIL || counts.by_ip > MAX_FAILS_PER_IP) {
     return { ok: false, error: "Too many tries. Wait 15 minutes and try again." };
   }
 
   const rows = (await sql`select id, pw_hash from sig_users where email = ${email}`) as { id: number; pw_hash: string }[];
   const good = await verifyPassword(password, rows[0]?.pw_hash ?? DUMMY_HASH);
   if (!rows[0] || !good) {
-    await sql`insert into sig_login_failures (bucket) values (${buckets[0]}), (${buckets[1]})`;
     await sql`delete from sig_login_failures where at < now() - interval '1 day'`;
     return { ok: false, error: "That email and password don't match." };
   }
 
-  await sql`delete from sig_login_failures where bucket = ${buckets[0]}`;
+  await sql`delete from sig_login_failures where bucket = ${buckets[0]} or ctid::text = any(${mine.map((m) => m.row)})`;
   await startSession(rows[0].id);
   return { ok: true };
 }

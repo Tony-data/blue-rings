@@ -18,7 +18,7 @@ function ago(ts: number) {
   return "just now";
 }
 
-export function WalletList({ wallets }: { wallets: WatchedWallet[] }) {
+export function WalletList({ wallets, owner }: { wallets: WatchedWallet[]; owner: boolean }) {
   const router = useRouter();
   const [state, run, pending] = useActionState(addWalletAction, initial);
   const waiting = wallets.some((w) => w.state === "pending");
@@ -38,7 +38,7 @@ export function WalletList({ wallets }: { wallets: WatchedWallet[] }) {
         </p>
       </section>
 
-      <form action={run} className="border-t border-line py-8">
+      {owner && <form action={run} className="border-t border-line py-8">
         <label htmlFor="who" className="eyebrow text-muted">Add a wallet: Polymarket username, profile link or 0x address</label>
         <div className="mt-3 flex flex-wrap gap-3">
           <input id="who" name="who" required maxLength={200} autoComplete="off"
@@ -51,20 +51,20 @@ export function WalletList({ wallets }: { wallets: WatchedWallet[] }) {
         </div>
         {state.error && <p className="mt-3 text-sm text-red">{state.error}</p>}
         {state.message && <p className="mt-3 text-sm text-blue">{state.message}</p>}
-      </form>
+      </form>}
 
       <div className="border-t border-line">
         {wallets.length === 0 && (
           <p className="py-8 text-muted">No wallets yet. Your Mac adds its current list once it&apos;s connected.</p>
         )}
-        {wallets.map((w) => <Card key={w.id} w={w} />)}
+        {wallets.map((w) => <Card key={w.id} w={w} owner={owner} />)}
       </div>
     </div>
   );
 }
 
-function Card({ w }: { w: WatchedWallet }) {
-  const remove = (
+function Card({ w, owner }: { w: WatchedWallet; owner: boolean }) {
+  const remove = owner && (
     <form action={removeWalletAction.bind(null, w.id)}>
       <button className="rounded-full border border-line px-4 py-1.5 text-sm text-muted hover:border-ink hover:text-ink"
         aria-label={`Stop watching ${w.label ?? w.query}`}>Remove</button>

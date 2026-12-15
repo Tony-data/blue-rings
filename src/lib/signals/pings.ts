@@ -108,8 +108,10 @@ export async function decide(pingId: number, userId: number, status: Status, via
     returning ping_id`;
   if (rows.length === 1 && status === "approved" && via === "telegram") {
     // Telegram Approve = auto-buy: one buy per ping, whoever approves first; only approvable pings (buys, not held)
+    // only an owner's approval spends the shared account's money (security review, Dec 2026)
     await sql`insert into sig_orders (ping_id, status)
               select id, 'queued' from sig_pings where id = ${pingId} and kind = 'trade' and side = 'BUY' and hold is null
+                and exists (select 1 from sig_users where id = ${userId} and is_admin)
               on conflict do nothing`;
   }
   if (rows.length === 1 && status === "approved" && via === "website") {

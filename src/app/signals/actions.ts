@@ -265,11 +265,16 @@ export async function acceptInviteAction(prev: FormState, form: FormData): Promi
 }
 
 /** Approves a pairing request: makes this person's helper key (and, for the owner, the watcher key) for that computer. */
-export async function approvePairAction(id: string, prev: FormState): Promise<FormState> {
+export async function approvePairAction(id: string, prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const sql = await db();
-  const rows = (await sql`select 1 from sig_pairs where id = ${id} and expires > now() and payload is null`) as unknown[];
-  if (!rows.length) return { error: "This request has expired. Press Connect on the computer again.", tries: prev.tries + 1 };
+  const code = String(form.get("code") ?? "").replace(/\D/g, "");
+  if (prev.tries >= 5) return { error: "Too many wrong codes. Press Connect on the computer again.", tries: prev.tries + 1 };
+  // the code is only on the computer that asked: typing it proves this is your computer, not a link someone sent you.
+  // Matching it also claims the request (code cleared), so a second click can't make a second set of keys.
+  const rows = (await sql`update sig_pairs set code = '' where id = ${id} and expires > now() and payload is null
+                            and code <> '' and code = ${code} returning 1`) as unknown[];
+  if (!rows.length) return { error: "That code doesn't match the one on your computer (or the request expired).", tries: prev.tries + 1 };
   const host = (await headers()).get("host");
   const payload = {
     url: `https://${host}`,
@@ -282,6 +287,8 @@ export async function approvePairAction(id: string, prev: FormState): Promise<Fo
 
 export async function addWalletAction(prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
+  // owners only: auto-buy copies these wallets' trades with the shared account's money
+  if (!user.isAdmin) return { error: "Only owners can change the watched wallets.", tries: prev.tries + 1 };
   const error = await addWallet(String(form.get("who") ?? ""), user.name);
   if (error) return { error, tries: prev.tries + 1 };
   refresh();
@@ -289,8 +296,8 @@ export async function addWalletAction(prev: FormState, form: FormData): Promise<
 }
 
 export async function removeWalletAction(id: number) {
-  await requireUser();
-  if (!Number.isInteger(id)) return;
+  const user = await requireUser();
+  if (!user.isAdmin || !Number.isInteger(id)) return;
   await removeWallet(id);
   refresh();
 }
