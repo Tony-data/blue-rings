@@ -19,7 +19,7 @@ export type Pos = {
   token_id: string; title: string; outcome: string; current_price: number; current_size: number;
   current_value: number; total_pnl: number; entry_fees_usdc: number | null;
   avg_price: number; status: string; slug: string | null; event_slug: string | null; total_cost_usdc: number | null;
-  realized_pnl: number | null; total_size: number | null; last_event_at: number | null;
+  realized_pnl: number | null; total_size: number | null; last_event_at: number | null; first_entry_at: number | null;
 };
 export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
 
@@ -113,30 +113,49 @@ export async function pnlHistory(): Promise<{ pts: { t: number; v: number }[]; d
   return { pts: pts as { t: number; v: number }[], dayStart: (base[0]?.pnl as number | undefined) ?? 0 };
 }
 
+/** The wallet(s) each position copied: the latest buy ping on its outcome at or before our first buy (null: bought
+ *  without a ping). */
+// ponytail: every buy ping of the held tokens, newest first; fine while the account holds dozens, not thousands
+async function followed(ps: Pos[]): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  if (!ps.length) return out;
+  const sql = await db();
+  const rows = (await sql`select token_id, wallets, trade_ts from sig_pings
+    where side = 'BUY' and token_id = any(${ps.map((p) => p.token_id)}) order by trade_ts desc`) as { token_id: string; wallets: string | null; trade_ts: number }[];
+  for (const p of ps) {
+    // a minute's slack: the buy can be stamped a little before the ping reached the site
+    const r = rows.find((x) => x.token_id === p.token_id && (!p.first_entry_at || Number(x.trade_ts) <= p.first_entry_at + 60));
+    out[p.token_id] = r?.wallets ?? null;
+  }
+  return out;
+}
+
 /** Positions still held, biggest first, each with its P&L after entry fees. Null when Polymarket can't be read. */
-export async function openBets(): Promise<(Pos & { pnl: number; url: string })[] | null> {
+export async function openBets(): Promise<(Pos & { pnl: number; url: string; wallet: string | null })[] | null> {
   try {
-    return (await accountPositions())
-      .filter((p) => p.status === "OPEN" && p.current_size > 0)
+    const open = (await accountPositions()).filter((p) => p.status === "OPEN" && p.current_size > 0);
+    const who = await followed(open);
+    return open
       .sort((a, b) => b.current_value - a.current_value)
-      .map((p) => ({ ...p, pnl: netPnl(p), url: marketUrl(p) }));
+      .map((p) => ({ ...p, pnl: netPnl(p), url: marketUrl(p), wallet: who[p.token_id] }));
   } catch {
     return null;
   }
 }
 
-export type ClosedBet = { token_id: string; title: string; outcome: string; url: string; closed: number | null;
+export type ClosedBet = { token_id: string; title: string; outcome: string; url: string; closed: number | null; wallet: string | null;
   shares: number; cost: number; paid: number; pnl: number };
 
 /** The betting history: positions sold or settled, newest first. cost includes entry fees; paid = what came back.
  *  Null when Polymarket can't be read. */
 export async function closedBets(): Promise<ClosedBet[] | null> {
   try {
-    return (await accountPositions())
-      .filter((p) => p.status === "CLOSED")
+    const done = (await accountPositions()).filter((p) => p.status === "CLOSED");
+    const who = await followed(done);
+    return done
       .map((p) => {
         const shares = p.total_size ?? 0, cost = shares * p.avg_price, pnl = netPnl(p);
-        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed: p.last_event_at,
+        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed: p.last_event_at, wallet: who[p.token_id],
           shares, cost, paid: cost + pnl, pnl };
       })
       .sort((a, b) => (b.closed ?? 0) - (a.closed ?? 0));

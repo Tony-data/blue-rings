@@ -42,7 +42,8 @@ export async function AccountPnl() {
               {bets.map((b) => (
                 <tr key={b.token_id} className="border-t border-line">
                   <td className="py-2 pr-3"><a className="hover:underline" href={b.url} target="_blank" rel="noreferrer">
-                    <b>{b.outcome}</b> · {b.title}</a></td>
+                    <b>{b.outcome}</b> · {b.title}</a>
+                    <span className="block text-xs text-muted">{b.wallet ? `Copied ${b.wallet}` : "Bought by hand"}</span></td>
                   <td className="pr-3 text-right">{b.current_size.toFixed(1)}</td>
                   <td className="pr-3 text-right">{(b.avg_price * 100).toFixed(1)}¢</td>
                   <td className="pr-3 text-right">{(b.current_price * 100).toFixed(1)}¢</td>
@@ -101,7 +102,8 @@ function History({ bets }: { bets: Awaited<ReturnType<typeof closedBets>> }) {
                 {bets.map((b) => (
                   <tr key={b.token_id} className="border-t border-line">
                     <td className="py-2 pr-3"><a className="hover:underline" href={b.url} target="_blank" rel="noreferrer">
-                      <b>{b.outcome}</b> · {b.title}</a></td>
+                      <b>{b.outcome}</b> · {b.title}</a>
+                    <span className="block text-xs text-muted">{b.wallet ? `Copied ${b.wallet}` : "Bought by hand"}</span></td>
                     <td className="pr-3 text-right">{b.closed ? day(b.closed) : "—"}</td>
                     <td className="pr-3 text-right">{b.shares.toFixed(1)}</td>
                     <td className="pr-3 text-right">${b.cost.toFixed(2)}</td>
