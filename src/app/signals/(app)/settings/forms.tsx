@@ -49,7 +49,8 @@ function Block({ index, title, children }: { index: string; title: string; child
 
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
 export type Fills = { n: number; usd: number; over: number; auto: number };
-type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: number } | null;
+type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: number;
+  sweep: { at: number; error: string | null } | null } | null;
 
 type Watcher = { beats: (Heartbeat & { live: boolean })[]; requested: number | null } | null;
 
@@ -231,6 +232,14 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                     `filled on average ${(auto.fills.over * 100).toFixed(1)}¢ ${auto.fills.over >= 0 ? "above" : "below"} the ping price. `
                   : "No real buys yet. "}
                 {auto.failed ? `${auto.failed} didn't go through (each one's reason was sent on Telegram).` : ""}
+              </p>
+            )}
+            {auto && (
+              <p className={`text-sm ${auto.sweep?.error ? "text-[#B3261E]" : "text-muted"}`}>
+                {auto.sweep
+                  ? `Checks (expire old Telegram buttons, stuck orders, offline alerts) last ran ${at(auto.sweep.at)}` +
+                    (auto.sweep.error ? `: failed, ${auto.sweep.error}` : ".")
+                  : "Checks (expire old Telegram buttons, stuck orders, offline alerts) haven't run yet."}
               </p>
             )}
           </Block>
