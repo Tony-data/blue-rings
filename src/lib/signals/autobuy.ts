@@ -75,7 +75,7 @@ export async function sweep() {
 
 async function sweepOnce() {
   const sql = await db();
-  const cutoff = Date.now() / 1000 - WINDOW_S;
+  const cutoff = Math.floor(Date.now() / 1000) - WINDOW_S; // trade_ts is a whole-second bigint
 
   // 1. Telegram messages still showing Approve after the window: edit them to "Expired" (no buttons). Only undecided
   //    buy pings from the last 2 days (Telegram can't edit older ones); a decided message was already edited.
