@@ -73,8 +73,10 @@ export async function POST(request: Request) {
         : prior
         ? `Approved: ${prior.via === "auto" ? "auto-buy" : "an earlier approval"} ${
             prior.status === "filled" ? "already bought it" : prior.status === "failed" ? "already tried and it didn't go through" : "is already buying it"}`
-        : buyer ? `Approved: buying $${stake}` : "Approved, but NOT bought: no computer is set up to buy";
-      text = first ? (status === "approved" ? approved : "Skipped") : "You already decided this one";
+        : buyer ? `Approved: buying $${stake}`
+        : "Approved and queued, but no buying computer is on: it buys only if one is back within 15 minutes";
+      // auto-buy records the owners' decision itself, so "first" is false there: still say what auto-buy did
+      text = status === "approved" && (first || prior?.via === "auto") ? approved : first ? "Skipped" : "You already decided this one";
       if (first) await markMessageDecided(Number(m[2]), user.id, status, user.name);
     }
     await telegram("answerCallbackQuery", { callback_query_id: q.id, text });
