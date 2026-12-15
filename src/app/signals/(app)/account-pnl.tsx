@@ -131,23 +131,55 @@ function Tile({ label, value, cls, note }: { label: string; value: string; cls: 
   );
 }
 
-/** One line in the site's blue, a zero line, a tooltip on each point. */
+/** SVG path through the points as a smooth monotone curve (d3's curveMonotoneX): no overshoot, so flat hours stay flat
+ *  and the line never dips below a value the account actually had. */
+function smooth(p: [number, number][]) {
+  const n = p.length, d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1));
+  const m = p.map((_, i) => {
+    if (i === 0) return d[0];
+    if (i === n - 1) return d[n - 2];
+    const h0 = p[i][0] - p[i - 1][0], h1 = p[i + 1][0] - p[i][0], s = (d[i - 1] * h1 + d[i] * h0) / (h0 + h1 || 1);
+    return (Math.sign(d[i - 1]) + Math.sign(d[i])) * Math.min(Math.abs(d[i - 1]), Math.abs(d[i]), 0.5 * Math.abs(s));
+  });
+  let out = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = (p[i + 1][0] - p[i][0]) / 3;
+    out += ` C${p[i][0] + h},${p[i][1] + m[i] * h} ${p[i + 1][0] - h},${p[i + 1][1] - m[i + 1] * h} ${p[i + 1][0]},${p[i + 1][1]}`;
+  }
+  return out;
+}
+
+/** A smooth blue line over a fill that fades to nothing, a faint zero line, a dot on the live value, a tooltip on each point. */
 function Curve({ pts }: { pts: { t: number; v: number }[] }) {
   if (pts.length < 2) return <p className="py-6 text-muted">The curve fills in with a point every hour.</p>;
   const W = 1000, H = 180, P = 8;
   const t0 = pts[0].t, t1 = pts.at(-1)!.t, lo = Math.min(0, ...pts.map((p) => p.v)), hi = Math.max(0, ...pts.map((p) => p.v));
   const x = (t: number) => P + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * P);
   const y = (v: number) => P + ((hi - v) / (hi - lo || 1)) * (H - 2 * P);
+  const xy = pts.map((p): [number, number] => [x(p.t), y(p.v)]);
+  const line = smooth(xy), [ex, ey] = xy.at(-1)!;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-6 h-44 w-full" role="img" aria-label="Trading account P&L over time">
-      <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-      <polyline fill="none" stroke="currentColor" className="text-blue" strokeWidth={2} strokeLinejoin="round"
-        points={pts.map((p) => `${x(p.t)},${y(p.v)}`).join(" ")} vectorEffect="non-scaling-stroke" />
-      {pts.map((p, i) => (
-        <circle key={i} cx={x(p.t)} cy={y(p.v)} r={10} fill="transparent">
-          <title>{`${when(p.t)}: ${money(p.v)}`}</title>
-        </circle>
-      ))}
-    </svg>
+    <div className="relative mt-6 h-44 w-full">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full" role="img" aria-label="Trading account P&L over time">
+        <defs>
+          <linearGradient id="pnl-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="var(--blue)" stopOpacity={0.28} />
+            <stop offset="1" stopColor="var(--blue)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-line" strokeWidth={1}
+          strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <path d={`${line} L${ex},${H} L${xy[0][0]},${H} Z`} fill="url(#pnl-fill)" />
+        <path d={line} fill="none" stroke="var(--blue)" strokeWidth={2.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        {pts.map((p, i) => (
+          <rect key={i} x={xy[i][0] - 10} y={0} width={20} height={H} fill="transparent">
+            <title>{`${when(p.t)}: ${money(p.v)}`}</title>
+          </rect>
+        ))}
+      </svg>
+      {/* the live dot in HTML: inside the stretched SVG it would be drawn as an oval */}
+      <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue ring-4 ring-blue/20"
+        style={{ left: `${(ex / W) * 100}%`, top: `${(ey / H) * 100}%` }} />
+    </div>
   );
 }
