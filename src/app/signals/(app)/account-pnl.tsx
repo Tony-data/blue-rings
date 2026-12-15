@@ -21,7 +21,8 @@ export async function AccountPnl() {
       <h2 className="display mt-2 mb-6 text-4xl leading-none sm:text-5xl">P&amp;L</h2>
       <div className="grid gap-px bg-line sm:grid-cols-2">
         <Tile label="All time" value={now === null ? "—" : money(now)} cls={now === null ? "" : tone(now)} />
-        <Tile label="Today (Sydney)" value={now === null ? "—" : money(now - dayStart)} cls={now === null ? "" : tone(now - dayStart)} />
+        <Tile label="Today (Sydney)" value={now === null ? "—" : money(now - dayStart)} cls={now === null ? "" : tone(now - dayStart)}
+          note={`vs ${money(dayStart)} at midnight`} />
       </div>
       <p className="mt-2 text-sm text-muted">
         {now === null ? `Polymarket can't be read right now${lastError ? ` (${lastError})` : ""}.` : "Live from Polymarket, fees included. Open bets at today's prices."}
@@ -73,11 +74,12 @@ export async function AccountPnl() {
   );
 }
 
-function Tile({ label, value, cls }: { label: string; value: string; cls: string }) {
+function Tile({ label, value, cls, note }: { label: string; value: string; cls: string; note?: string }) {
   return (
     <div className="bg-paper p-5">
       <p className="eyebrow text-muted">{label}</p>
       <p className={`display mt-2 text-4xl leading-none tabular ${cls}`}>{value}</p>
+      {note && <p className="mt-2 text-sm text-muted tabular">{note}</p>}
     </div>
   );
 }
