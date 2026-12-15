@@ -48,7 +48,8 @@ export async function AccountPnl() {
                     <span className="block text-xs text-muted">{copied(b)}</span></td>
                   <td className="pr-3 text-right">{b.current_size.toFixed(1)}</td>
                   <td className="pr-3 text-right">{(b.avg_price * 100).toFixed(1)}¢</td>
-                  <td className="pr-3 text-right text-muted">{b.wprice === null ? "—" : `${(b.wprice * 100).toFixed(1)}¢`}</td>
+                  <td className="pr-3 text-right text-muted">{b.wprice === null ? "—" : `${(b.wprice * 100).toFixed(1)}¢ avg`}
+                    {b.wlast !== null && <span className="block text-xs">last {(b.wlast * 100).toFixed(1)}¢</span>}</td>
                   <td className="pr-3 text-right">{(b.current_price * 100).toFixed(1)}¢</td>
                   <td className="pr-3 text-right">${b.current_value.toFixed(2)}</td>
                   <td className="text-right font-medium" style={heat(b.total_cost_usdc ? (b.pnl / b.total_cost_usdc) * 100 : b.pnl >= 0 ? 1 : -1)}>
