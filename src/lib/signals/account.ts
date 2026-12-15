@@ -11,11 +11,32 @@ async function get(path: string) {
   return res.json();
 }
 
-type Pos = { total_pnl: number };
-type Point = { fees_paid?: number };
+export type Pos = {
+  token_id: string; title: string; outcome: string; current_price: number; current_size: number;
+  current_value: number; total_pnl: number; entry_fees_usdc: number | null;
+};
+export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
 
-/** Profit so far: each position's P&L at today's prices (open and closed) less the fees Polymarket charged.
- *  Null when Polymarket can't be read. */
+/** Every position the account has held (open and closed). */
+export async function accountPositions(): Promise<Pos[]> {
+  // ponytail: first 500 of each kind; page with next_cursor if the account ever holds more
+  const [open, closed] = await Promise.all([
+    get(`positions?user=${ACCOUNT}&status=OPEN&limit=500`),
+    get(`positions?user=${ACCOUNT}&status=CLOSED&limit=500`),
+  ]);
+  return [...(open.data ?? []), ...(closed.data ?? [])];
+}
+
+/** The account's own fills, newest first (maker and taker). */
+export async function accountTrades(): Promise<Trade[]> {
+  // ponytail: last 500 fills; page with next_cursor once a day ever has more
+  return (await get(`trades?user=${ACCOUNT}&taker_only=false&limit=500`)).data ?? [];
+}
+
+/** A position's P&L after the fees paid to enter it (Polymarket's total_pnl leaves them out). */
+export const netPnl = (p: Pos) => (p.total_pnl ?? 0) - (p.entry_fees_usdc ?? 0);
+
+/** Profit so far: every position at today's prices, less entry fees. Null when Polymarket can't be read. */
 export async function livePnl(): Promise<number | null> {
   return (await livePoint())?.v ?? null;
 }
@@ -23,15 +44,8 @@ export async function livePnl(): Promise<number | null> {
 /** The live P&L with the time it was read. */
 export async function livePoint(): Promise<{ t: number; v: number } | null> {
   try {
-    // ponytail: first 500 positions of each kind; page with next_cursor if the account ever holds more
-    const [open, closed, hist] = await Promise.all([
-      get(`positions?user=${ACCOUNT}&status=OPEN&limit=500`),
-      get(`positions?user=${ACCOUNT}&status=CLOSED&limit=500`),
-      get(`user-pnl?user=${ACCOUNT}&interval=all&fidelity=1h`),
-    ]);
-    const pos = [...(open.data ?? []), ...(closed.data ?? [])] as Pos[];
-    const fees = ((hist.data?.points ?? []) as Point[]).at(-1)?.fees_paid ?? 0; // negative; updated with each trade
-    return { t: Date.now() / 1000, v: pos.reduce((s, p) => s + (p.total_pnl ?? 0), 0) + fees };
+    // ponytail: exit fees on positions sold early aren't in entry_fees_usdc; add them if we start selling
+    return { t: Date.now() / 1000, v: (await accountPositions()).reduce((s, p) => s + netPnl(p), 0) };
   } catch {
     return null;
   }
