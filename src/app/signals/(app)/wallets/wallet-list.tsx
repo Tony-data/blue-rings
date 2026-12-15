@@ -23,7 +23,7 @@ export function WalletList({ wallets }: { wallets: WatchedWallet[] }) {
   const [state, run, pending] = useActionState(addWalletAction, initial);
   const waiting = wallets.some((w) => w.state === "pending");
   useEffect(() => {
-    const id = setInterval(() => router.refresh(), waiting ? 5_000 : 60_000);
+    const id = setInterval(() => !document.hidden && router.refresh(), waiting ? 5_000 : 60_000);
     return () => clearInterval(id);
   }, [router, waiting]);
   const active = wallets.filter((w) => w.state === "active");

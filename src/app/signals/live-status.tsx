@@ -34,7 +34,7 @@ export function LiveStatus() {
       }
     }
     load();
-    const poll = setInterval(load, POLL_MS);
+    const poll = setInterval(() => !document.hidden && load(), POLL_MS); // paused while the tab is hidden
     const tick = setInterval(() => setNow(Date.now() / 1000), 1000);
     return () => {
       stop = true;

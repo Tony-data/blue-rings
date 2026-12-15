@@ -11,9 +11,9 @@ const SLACK_S = 5 * 60; // a point up to 5 minutes after the target still counts
 async function history(tokenId: string, start: number, end: number, nowS: number) {
   const q = new URLSearchParams({ token_id: tokenId, start: String(start), end: String(end) });
   try {
-    // a window that's over never changes: keep it for a day; one still running, only briefly
+    // a window that's over never changes: cache it for a day; one still running is fetched fresh (no cache write)
     const res = await fetch(`${HISTORY}?${q}`, {
-      next: { revalidate: end < nowS - 60 ? 86_400 : 30 },
+      ...(end < nowS - 60 ? { next: { revalidate: 86_400 } } : { cache: "no-store" as const }),
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return [];

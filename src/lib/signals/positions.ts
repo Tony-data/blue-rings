@@ -16,7 +16,7 @@ export async function positions(labels: string[]): Promise<{ held: Record<string
         // ponytail: first 500 open positions only; page with next_cursor if a watched wallet ever holds more
         const q = new URLSearchParams({ user: w.wallet!, status: "OPEN", limit: "500" });
         const res = await fetch(`https://data-api.polymarket.com/v2/positions?${q}`, {
-          next: { revalidate: 60 },
+          cache: "no-store", // changes every trade: no cache write
           signal: AbortSignal.timeout(8_000),
         });
         if (!res.ok) return;

@@ -123,7 +123,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Waiting");
   useEffect(() => {
-    const id = setInterval(() => router.refresh(), REFRESH_MS);
+    const id = setInterval(() => !document.hidden && router.refresh(), REFRESH_MS);
     return () => clearInterval(id);
   }, [router]);
 

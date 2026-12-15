@@ -31,7 +31,7 @@ async function fetchChunk(ids: string[], closed: boolean): Promise<Market[]> {
   q.set("limit", String(2 * CHUNK)); // Gamma returns 20 markets unless told otherwise: half of every 40 went missing
   if (closed) q.set("closed", "true"); // Gamma leaves resolved markets out unless asked
   try {
-    const res = await fetch(`${GAMMA}?${q}`, { next: { revalidate: 30 }, signal: AbortSignal.timeout(8_000) });
+    const res = await fetch(`${GAMMA}?${q}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) } /* live prices: fresh each time, no cache write */);
     return res.ok ? ((await res.json()) as Market[]) : [];
   } catch {
     return []; // no price: the row just shows without the P&L line

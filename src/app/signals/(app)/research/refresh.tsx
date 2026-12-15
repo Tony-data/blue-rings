@@ -7,7 +7,7 @@ import { useEffect } from "react";
 export function Refresh({ working }: { working: boolean }) {
   const router = useRouter();
   useEffect(() => {
-    const id = setInterval(() => router.refresh(), working ? 5_000 : 60_000);
+    const id = setInterval(() => !document.hidden && router.refresh(), working ? 5_000 : 60_000);
     return () => clearInterval(id);
   }, [router, working]);
   return null;
