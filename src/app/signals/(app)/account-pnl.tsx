@@ -2,7 +2,12 @@
 import { lastError, livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
-const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
+const tone = (x: number) => (x >= 0 ? "text-[#15803D]" : "text-[#B3261E]");
+/** Green for profit, red for loss; the bigger the % the more vivid (full at 25%). Lightness stays put so it reads. */
+const heat = (pct: number) => {
+  const k = Math.min(Math.abs(pct) / 25, 1);
+  return { color: `hsl(${pct >= 0 ? 142 : 0} ${Math.round(20 + 70 * k)}% ${Math.round(40 - 6 * k)}%)` };
+};
 const when = (t: number) =>
   new Date(t * 1000).toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -41,8 +46,8 @@ export async function AccountPnl() {
                   <td className="pr-3 text-right">{(b.avg_price * 100).toFixed(1)}¢</td>
                   <td className="pr-3 text-right">{(b.current_price * 100).toFixed(1)}¢</td>
                   <td className="pr-3 text-right">${b.current_value.toFixed(2)}</td>
-                  <td className={`text-right ${tone(b.pnl)}`}>{money(b.pnl)}
-                    {b.total_cost_usdc ? <span className="text-muted"> ({b.pnl >= 0 ? "+" : "−"}{Math.abs((b.pnl / b.total_cost_usdc) * 100).toFixed(1)}%)</span> : null}</td>
+                  <td className="text-right font-medium" style={heat(b.total_cost_usdc ? (b.pnl / b.total_cost_usdc) * 100 : b.pnl >= 0 ? 1 : -1)}>
+                    {money(b.pnl)}{b.total_cost_usdc ? ` (${b.pnl >= 0 ? "+" : "−"}${Math.abs((b.pnl / b.total_cost_usdc) * 100).toFixed(1)}%)` : null}</td>
                 </tr>
               ))}
             </tbody>
