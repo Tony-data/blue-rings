@@ -33,6 +33,15 @@ export async function saveAutoBuy(a: AutoBuy) {
 }
 
 /** Dollars auto-bought in the last 24 hours: fills at what they cost, queued ones at their stake. */
+/** Price each ping was really auto-bought at (dollars paid / shares), for the board's "If you bought" box. */
+export async function autoFills(ids: number[]): Promise<Record<number, number>> {
+  if (!ids.length) return {};
+  const sql = await db();
+  const rows = (await sql`select ping_id, usd / shares as price from sig_orders
+    where via = 'auto' and status = 'filled' and shares > 0 and usd > 0 and ping_id = any(${ids})`) as { ping_id: number; price: number }[];
+  return Object.fromEntries(rows.map((r) => [r.ping_id, Number(r.price)]));
+}
+
 export async function autoSpent(): Promise<number> {
   const sql = await db();
   const rows = (await sql`

@@ -85,7 +85,7 @@ export function orderUrl(url: string, outcome: string | null, live: Live | undef
 
 /** Is a ping still worth acting on, and if not, why. Also what $1,000 bought at the ping (+1¢ cost) is worth now. */
 export const COPY_USD = 1000;
-const COST = 0.01;
+export const COST = 0.01;
 const TOO_FAR = 0.05; // the same 5¢ the watcher's order-book check allows
 const MAX_AGE_S = 15 * 60; // real pings bought 15 min after the trade lose money on Results: past that, nothing to act on
 
