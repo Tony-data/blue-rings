@@ -1,5 +1,5 @@
 /** The trading account's real P&L on the board: all-time, today (Sydney), and an hourly curve ending at the live value. */
-import { livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
+import { lastError, livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
 const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
@@ -19,7 +19,7 @@ export async function AccountPnl() {
         <Tile label="Today (Sydney)" value={now === null ? "—" : money(now - dayStart)} cls={now === null ? "" : tone(now - dayStart)} />
       </div>
       <p className="mt-2 text-sm text-muted">
-        {now === null ? "Polymarket can't be read right now." : "Live from Polymarket, fees included. Open bets at today's prices."}
+        {now === null ? `Polymarket can't be read right now${lastError ? ` (${lastError})` : ""}.` : "Live from Polymarket, fees included. Open bets at today's prices."}
       </p>
       <Curve pts={line} />
       <h3 className="eyebrow mt-8 text-muted">Open bets{bets ? ` · ${bets.length}` : ""}</h3>
