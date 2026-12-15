@@ -1,4 +1,5 @@
 /** The trading account's real P&L on the board: all-time, today (Sydney), and an hourly curve ending at the live value. */
+import { PnlCurve } from "./pnl-curve";
 import { closedBets, lastError, livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
@@ -27,7 +28,7 @@ export async function AccountPnl() {
       <p className="mt-2 text-sm text-muted">
         {now === null ? `Polymarket can't be read right now${lastError ? ` (${lastError})` : ""}.` : "Live from Polymarket, fees included. Open bets at today's prices."}
       </p>
-      <Curve pts={line} />
+      <PnlCurve pts={line} />
       <h3 className="eyebrow mt-8 text-muted">Open bets{bets ? ` · ${bets.length}` : ""}</h3>
       {bets === null ? <p className="mt-2 text-muted">Polymarket can&apos;t be read right now.</p>
         : !bets.length ? <p className="mt-2 text-muted">None open.</p> : (
@@ -127,59 +128,6 @@ function Tile({ label, value, cls, note }: { label: string; value: string; cls: 
       <p className="eyebrow text-muted">{label}</p>
       <p className={`display mt-2 text-4xl leading-none tabular ${cls}`}>{value}</p>
       {note && <p className="mt-2 text-sm text-muted tabular">{note}</p>}
-    </div>
-  );
-}
-
-/** SVG path through the points as a smooth monotone curve (d3's curveMonotoneX): no overshoot, so flat hours stay flat
- *  and the line never dips below a value the account actually had. */
-function smooth(p: [number, number][]) {
-  const n = p.length, d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1));
-  const m = p.map((_, i) => {
-    if (i === 0) return d[0];
-    if (i === n - 1) return d[n - 2];
-    const h0 = p[i][0] - p[i - 1][0], h1 = p[i + 1][0] - p[i][0], s = (d[i - 1] * h1 + d[i] * h0) / (h0 + h1 || 1);
-    return (Math.sign(d[i - 1]) + Math.sign(d[i])) * Math.min(Math.abs(d[i - 1]), Math.abs(d[i]), 0.5 * Math.abs(s));
-  });
-  let out = `M${p[0][0]},${p[0][1]}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = (p[i + 1][0] - p[i][0]) / 3;
-    out += ` C${p[i][0] + h},${p[i][1] + m[i] * h} ${p[i + 1][0] - h},${p[i + 1][1] - m[i + 1] * h} ${p[i + 1][0]},${p[i + 1][1]}`;
-  }
-  return out;
-}
-
-/** A smooth blue line over a fill that fades to nothing, a faint zero line, a dot on the live value, a tooltip on each point. */
-function Curve({ pts }: { pts: { t: number; v: number }[] }) {
-  if (pts.length < 2) return <p className="py-6 text-muted">The curve fills in with a point every hour.</p>;
-  const W = 1000, H = 180, P = 8;
-  const t0 = pts[0].t, t1 = pts.at(-1)!.t, lo = Math.min(0, ...pts.map((p) => p.v)), hi = Math.max(0, ...pts.map((p) => p.v));
-  const x = (t: number) => P + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * P);
-  const y = (v: number) => P + ((hi - v) / (hi - lo || 1)) * (H - 2 * P);
-  const xy = pts.map((p): [number, number] => [x(p.t), y(p.v)]);
-  const line = smooth(xy), [ex, ey] = xy.at(-1)!;
-  return (
-    <div className="relative mt-6 h-44 w-full">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full" role="img" aria-label="Trading account P&L over time">
-        <defs>
-          <linearGradient id="pnl-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--blue)" stopOpacity={0.28} />
-            <stop offset="1" stopColor="var(--blue)" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-line" strokeWidth={1}
-          strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        <path d={`${line} L${ex},${H} L${xy[0][0]},${H} Z`} fill="url(#pnl-fill)" />
-        <path d={line} fill="none" stroke="var(--blue)" strokeWidth={2.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        {pts.map((p, i) => (
-          <rect key={i} x={xy[i][0] - 10} y={0} width={20} height={H} fill="transparent">
-            <title>{`${when(p.t)}: ${money(p.v)}`}</title>
-          </rect>
-        ))}
-      </svg>
-      {/* the live dot in HTML: inside the stretched SVG it would be drawn as an oval */}
-      <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue ring-4 ring-blue/20"
-        style={{ left: `${(ex / W) * 100}%`, top: `${(ey / H) * 100}%` }} />
     </div>
   );
 }
