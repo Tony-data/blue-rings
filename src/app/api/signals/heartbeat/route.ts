@@ -14,6 +14,7 @@ export type Heartbeat = {
   version: string | null; started: number | null; updateError: string | null; // running commit, start, last update failure
   host: string | null; // which computer: Tony's Mac or Ando's backup PC
   autobuy?: boolean | null; // this computer has the Polymarket key, so it buys approved pings (null: too old to say)
+  autobuyError?: string | null; // why its last auto-buy failed, if it did
 };
 /** The latest heartbeat from each watcher, by host; ones silent for a week are dropped. */
 export type Watchers = Record<string, Heartbeat>;
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     updateError: text(b.update_error, 300),
     host: text(b.host, 60),
     autobuy: typeof b.autobuy === "boolean" ? b.autobuy : null,
+    autobuyError: text(b.autobuy_error, 200),
   };
   // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watchers" keeps each one
   await setSetting("heartbeat", JSON.stringify(beat));

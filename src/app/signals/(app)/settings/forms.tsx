@@ -194,6 +194,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                   <p className="text-muted">Restart requested {at(watcher.requested)}: waiting for this computer.</p>
                 )}
                 {b.updateError && <p className="text-[#B3261E]">Last update failed: {b.updateError}</p>}
+                {b.autobuy && b.autobuyError && <p className="text-[#B3261E]">Last auto-buy problem: {b.autobuyError}</p>}
               </div>
             ))}
             <p className="mt-3 text-sm text-muted">
