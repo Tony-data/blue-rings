@@ -3,8 +3,9 @@ import { requireUser } from "@/lib/signals/auth";
 import { db, getSetting } from "@/lib/signals/db";
 import { listKeys } from "@/lib/signals/keys";
 import type { Watchers } from "@/app/api/signals/heartbeat/route";
+import { autoBuy, autoSpent } from "@/lib/signals/autobuy";
 import { pushoverToken, telegramConfigured } from "@/lib/signals/phone";
-import { SettingsForms, type Person } from "./forms";
+import { SettingsForms, type Fills, type Person } from "./forms";
 
 export default function SettingsPage() {
   return (
@@ -29,6 +30,18 @@ async function Settings() {
         requested: Number(await getSetting("restart_request")) || null }
     : null;
   const sql = await db();
+  // real buys vs the ping price: what the 5¢ allowance and the order book actually cost (fee shown by Polymarket)
+  const fills = user.isAdmin
+    ? ((await sql`select count(*)::int as n, coalesce(sum(o.usd), 0)::float as usd,
+                    coalesce(avg(o.usd / o.shares - p.price), 0)::float as over,
+                    count(*) filter (where o.via = 'auto')::int as auto
+                  from sig_orders o join sig_pings p on p.id = o.ping_id
+                  where o.status = 'filled' and o.usd > 0 and o.shares > 0 and p.price is not null`)[0] as Fills)
+    : null;
+  const failed = user.isAdmin
+    ? ((await sql`select count(*)::int as n from sig_orders where status = 'failed'`)[0] as { n: number }).n
+    : 0;
+  const auto = user.isAdmin ? { ...(await autoBuy()), spent: await autoSpent(), fills, failed } : null;
   const people = user.isAdmin
     ? ((await sql`select id, name, email, is_admin from sig_users order by id`) as Person[])
     : [];
@@ -39,6 +52,7 @@ async function Settings() {
       bot={await telegramConfigured()}
       pushoverApp={!!(await pushoverToken())}
       watcher={watcher}
+      auto={auto}
       keys={keys.map((k) => ({ ...k, created: String(k.created), last_used: k.last_used ? String(k.last_used) : null }))}
     />
   );

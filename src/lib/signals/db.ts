@@ -102,6 +102,7 @@ async function createTables(sql: ReturnType<typeof client>) {
       error text,
       created timestamptz not null default now(),
       updated timestamptz not null default now())`,
+    sql`alter table sig_orders add column if not exists via text`, // 'auto' = bought with no tap (lib/signals/autobuy.ts)
     sql`create table if not exists sig_decisions (
       ping_id int not null references sig_pings(id) on delete cascade,
       user_id int not null references sig_users(id) on delete cascade,
@@ -120,6 +121,7 @@ async function createTables(sql: ReturnType<typeof client>) {
       chat_id bigint not null,
       message_id bigint not null,
       primary key (ping_id, user_id))`,
+    sql`alter table sig_tg_messages add column if not exists closed boolean not null default false`, // buttons gone
     sql`create table if not exists sig_settings (
       key text primary key,
       value text not null)`,

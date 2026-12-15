@@ -1,5 +1,6 @@
 "use server";
 
+import { saveAutoBuy } from "@/lib/signals/autobuy";
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -169,6 +170,18 @@ export async function restartWatcherAction(prev: FormState): Promise<FormState> 
     message: "Sent. The Mac picks it up within ~10 seconds, checks the new code and restarts; refresh in a minute.",
     tries: prev.tries,
   };
+}
+
+/** Owner: buy pings that pass every check with no tap (lib/signals/autobuy.ts), up to a daily cap in dollars. */
+export async function autoBuyAction(prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "Only an owner can do this.", tries: prev.tries + 1 };
+  const cap = Number(form.get("cap"));
+  if (!Number.isFinite(cap) || cap < 0 || cap > 100_000) return { error: "The daily cap is a dollar amount.", tries: prev.tries + 1 };
+  const on = form.get("on") === "on";
+  await saveAutoBuy({ on, cap });
+  refresh();
+  return { error: null, message: on ? `On: up to $${cap} a day without a tap.` : "Off: only Telegram Approve buys.", tries: prev.tries };
 }
 
 /** Owner: make another account an owner too (same powers as you). */

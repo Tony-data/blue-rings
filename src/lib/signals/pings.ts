@@ -135,6 +135,7 @@ export async function whyNotNow(pingId: number): Promise<string | null> {
   const p = await pingById(pingId);
   if (!p) return "Ping not found";
   if (p.hold) return p.hold;
+  if (p.grade === "thin") return "Too thin to buy"; // the board leaves these out of Waiting too
   if (p.kind !== "trade" || p.side !== "BUY" || !p.tokenId) return "Not a buy: nothing to copy";
   const sql = await db();
   const [{ n }] = (await sql`select count(*)::int as n from sig_pings where kind = 'trade' and side = 'BUY'
