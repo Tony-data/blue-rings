@@ -42,12 +42,17 @@ export async function autoFills(ids: number[]): Promise<Record<number, number>> 
   return Object.fromEntries(rows.map((r) => [r.ping_id, Number(r.price)]));
 }
 
+/** Auto-buy dollars in the last 24 hours, for the daily cap. Counts failures that may still have gone through (no
+ *  answer in time, a network error, a claim never reported back: their errors all say "check Polymarket"): round
+ *  table #45/#51, an error storm otherwise kept queueing past the cap. */
 export async function autoSpent(): Promise<number> {
   const sql = await db();
   const rows = (await sql`
     select o.usd, p.price from sig_orders o join sig_pings p on p.id = o.ping_id
-    where o.via = 'auto' and o.status <> 'failed' and o.created > now() - interval '1 day'`) as { usd: number | null; price: number | null }[];
-  return rows.reduce((s, r) => s + (r.usd ?? stakeFor(r.price)), 0);
+    where o.via = 'auto' and o.created > now() - interval '1 day'
+      and (o.status <> 'failed' or o.error ilike '%check Polymarket%')`) as { usd: number | null; price: number | null }[];
+  // usd 0 = filled but "delayed" (amount not known yet): count the stake, like no amount at all
+  return rows.reduce((s, r) => s + (r.usd || stakeFor(r.price)), 0);
 }
 
 /** Is a computer with the Polymarket key checking in? (It buys queued orders within ~10 seconds.) */
@@ -77,11 +82,18 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
     sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
     sql`insert into sig_orders (ping_id, status, via)
         select ${pingId}, 'queued', 'auto'
-        where (select coalesce(sum(coalesce(o.usd, case when p.price between 0.1 and 0.5 then 75 else 37.5 end)), 0)
+        where (select coalesce(sum(coalesce(nullif(o.usd, 0), case when p.price between 0.1 and 0.5 then 75 else 37.5 end)), 0)
                from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same sum as autoSpent(), stakeFor() in SQL
-               where o.via = 'auto' and o.status <> 'failed' and o.created > now() - interval '1 day') + ${stake} <= ${a.cap}
+               where o.via = 'auto' and o.created > now() - interval '1 day'
+                 and (o.status <> 'failed' or o.error ilike '%check Polymarket%')) + ${stake} <= ${a.cap}
         on conflict do nothing returning ping_id`,
-  ])) as [unknown, { ping_id: number }[]];
+    // the owners' decision: the ping leaves Waiting (no Approve to buy it a second time by hand), done so the helper
+    // doesn't open it either (round table #49)
+    sql`insert into sig_decisions (ping_id, user_id, status, via, done)
+        select ${pingId}, u.id, 'approved', 'auto', now() from sig_users u
+        where u.is_admin and exists (select 1 from sig_orders o where o.ping_id = ${pingId} and o.via = 'auto')
+        on conflict do nothing`,
+  ])) as [unknown, { ping_id: number }[], unknown];
   if (rows.length) return { why: null, queued: stake, capped: false };
   const taken = (await sql`select 1 from sig_orders where ping_id = ${pingId}`).length > 0;
   return { why: null, queued: null, capped: !taken }; // not queued: someone already approved it, or the cap filled up
