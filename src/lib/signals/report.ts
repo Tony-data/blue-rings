@@ -47,7 +47,7 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
     select p.*, coalesce(bool_or(d.status = 'approved'), false) as approved from sig_pings p
     left join sig_decisions d on d.ping_id = p.id
     where p.kind = 'trade' and p.side = 'BUY' and p.hold is null and p.token_id is not null
-      and p.trade_ts > ${nowS - 7 * DAY_S}
+      and p.trade_ts > ${Math.floor(nowS - 7 * DAY_S)}
     group by p.id order by p.trade_ts`) as Record<string, unknown>[];
   const pings = rows.map((r) => ({ p: toPing(r), approved: r.approved as boolean }));
   const [trades, positions, { dayStart }] = await Promise.all([
