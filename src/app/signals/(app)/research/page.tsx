@@ -41,7 +41,7 @@ async function Research() {
             </p>
           )
         ) : (
-          <p className="mt-4 border border-line bg-white/60 p-4 text-ink-2">Research is waiting on the API key.</p>
+          <p className="mt-4 border border-line bg-surface p-4 text-ink-2">Research is waiting on the API key.</p>
         )}
       </section>
       <div className="border-t border-line">
@@ -59,11 +59,11 @@ function Card({ b }: { b: Brief }) {
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
         <span className="tabular">{when(b.created)}</span>
         {b.status === "working" && <span className="eyebrow">Researching…</span>}
-        {b.status === "failed" && <span className="eyebrow text-[#B3261E]">Failed</span>}
+        {b.status === "failed" && <span className="eyebrow text-red">Failed</span>}
         {t && <span className={`eyebrow rounded-full px-2.5 py-1 ${t.cls}`}>{t.label}</span>}
       </div>
       <h2 className="display mt-2 text-2xl leading-tight">{b.title ?? b.market}</h2>
-      {b.status === "failed" && <p className="mt-2 text-sm text-[#B3261E]">{b.error}</p>}
+      {b.status === "failed" && <p className="mt-2 text-sm text-red">{b.error}</p>}
       {b.brief && <div className="mt-3 max-w-3xl space-y-2 text-ink-2">{sections(b.brief)}</div>}
       {b.sources.length > 0 && (
         <details className="mt-3 text-sm">

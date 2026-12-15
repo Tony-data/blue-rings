@@ -49,7 +49,7 @@ export function LiveStatus() {
   const [dot, text] = !beat
     ? ["bg-[#C98A00]", "Mac not connected yet"]
     : beat.error
-      ? ["bg-[#B3261E]", `Watcher error · ${ago(age)}`]
+      ? ["bg-red", `Watcher error · ${ago(age)}`]
       : age > STALE_S
         ? ["bg-[#C98A00]", `Mac last checked ${ago(age)}: asleep or off?`]
         : ["bg-[#1E8E3E] animate-pulse", `Live · checked ${ago(age)}`];

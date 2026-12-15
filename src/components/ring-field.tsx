@@ -2,19 +2,18 @@
 
 import { useEffect, useRef } from "react";
 
-// Calm rings blend between these: ink → brand blue → soft blue.
-const STOPS: [number, number, number][] = [
-  [14, 23, 30],
-  [1, 73, 253],
-  [127, 164, 255],
-];
+// Calm rings blend between these: ink → brand blue → soft blue (ink is pale in dark mode).
+type RGB = [number, number, number];
 const BUCKETS = 8;
-const CALM = Array.from({ length: BUCKETS }, (_, i) => {
-  const t = i / (BUCKETS - 1);
-  const [a, b, k] = t < 0.5 ? [STOPS[0], STOPS[1], t * 2] : [STOPS[1], STOPS[2], (t - 0.5) * 2];
-  const c = a.map((v, j) => Math.round(v + (b[j] - v) * k));
-  return `rgba(${c[0]},${c[1]},${c[2]},0.7)`;
-});
+const blend = (stops: RGB[]) =>
+  Array.from({ length: BUCKETS }, (_, i) => {
+    const t = i / (BUCKETS - 1);
+    const [a, b, k] = t < 0.5 ? [stops[0], stops[1], t * 2] : [stops[1], stops[2], (t - 0.5) * 2];
+    const c = a.map((v, j) => Math.round(v + (b[j] - v) * k));
+    return `rgba(${c[0]},${c[1]},${c[2]},0.7)`;
+  });
+const CALM_LIGHT = blend([[14, 23, 30], [1, 73, 253], [127, 164, 255]]);
+const CALM_DARK = blend([[200, 206, 202], [31, 91, 255], [127, 164, 255]]);
 // Rings near the pointer "flash" like a blue-ringed octopus.
 const FLASH = "rgba(1,73,253,1)";
 
@@ -59,6 +58,7 @@ export function RingField({ className, spacing = 30, radius = 210 }: { className
       if (!ctx) return;
       const t = reduce ? 0 : now - started;
       ctx.clearRect(0, 0, width, height);
+      const CALM = document.documentElement.classList.contains("dark") ? CALM_DARK : CALM_LIGHT;
       const calm = CALM.map(() => new Path2D());
       const flash = new Path2D();
 

@@ -28,6 +28,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
+const THEME_SCRIPT = `(function(){var d=document.documentElement;d.classList.add('js');
+var m=matchMedia('(prefers-color-scheme: dark)');
+function saved(){try{return localStorage.getItem('theme')}catch(e){return null}}
+function apply(){var t=saved();d.classList.toggle('dark',t?t==='dark':m.matches)}
+apply();m.addEventListener('change',function(){if(!saved())apply()})})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -36,8 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${displaySerif.variable} h-full antialiased`}
     >
       <head>
-        {/* Lets CSS hide scroll-reveal content only when JavaScript can reveal it again. */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        {/* 'js' lets CSS hide scroll-reveal content only when JavaScript can reveal it again.
+            'dark' is set here, before paint, so the page never flashes the wrong theme:
+            the saved choice (ThemeToggle), else the system setting, which it keeps following. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

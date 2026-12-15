@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { logout } from "@/app/actions";
 import { ArrowRight } from "@/components/icons";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { NAV } from "@/lib/site-config";
 
 const subscribeScroll = (onChange: () => void) => {
@@ -111,6 +112,8 @@ export function SiteHeader({ sample }: { sample: boolean }) {
             </ul>
           </nav>
 
+          <ThemeToggle className={`-mr-4 ml-auto lg:ml-0 ${dark ? "invisible" : ""}`} />
+
           <form action={logout} className="hidden lg:block">
             <button type="submit" className="pill pill--outline text-blue" title="Lock the site on this device">
               Lock
@@ -122,7 +125,7 @@ export function SiteHeader({ sample }: { sample: boolean }) {
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls="mobile-menu"
-            className={`ml-auto inline-flex items-center gap-3 text-[0.95rem] font-medium lg:hidden ${dark ? "text-white" : "text-ink"}`}
+            className={`inline-flex items-center gap-3 text-[0.95rem] font-medium lg:hidden ${dark ? "text-white" : "text-ink"}`}
           >
             {open ? "Close" : "Menu"}
             <span className="relative block h-3 w-6" aria-hidden>

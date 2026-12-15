@@ -10,7 +10,7 @@ export function PairButton({ id }: { id: string }) {
       <button disabled={pending || !!state.message} className="h-12 rounded-full bg-blue px-8 font-medium text-white hover:bg-blue-deep disabled:opacity-60">
         {state.message ? "Approved" : pending ? "Approving…" : "Approve this computer"}
       </button>
-      <p role="status" className={`mt-3 text-sm ${state.error ? "text-[#B3261E]" : "text-blue"}`}>{state.error ?? state.message ?? ""}</p>
+      <p role="status" className={`mt-3 text-sm ${state.error ? "text-red" : "text-blue"}`}>{state.error ?? state.message ?? ""}</p>
     </form>
   );
 }

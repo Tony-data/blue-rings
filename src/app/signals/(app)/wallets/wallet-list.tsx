@@ -43,13 +43,13 @@ export function WalletList({ wallets }: { wallets: WatchedWallet[] }) {
         <div className="mt-3 flex flex-wrap gap-3">
           <input id="who" name="who" required maxLength={200} autoComplete="off"
             placeholder="e.g. seal7  or  polymarket.com/@seal7  or  0x2b9d…"
-            className="min-w-0 flex-1 border border-line bg-white px-4 py-3 outline-none focus:border-blue" />
+            className="min-w-0 flex-1 border border-line bg-surface px-4 py-3 outline-none focus:border-blue" />
           <button disabled={pending}
             className="rounded-full bg-blue px-6 py-3 text-sm font-medium text-white hover:bg-blue-deep disabled:opacity-60">
             {pending ? "Adding…" : "Add wallet"}
           </button>
         </div>
-        {state.error && <p className="mt-3 text-sm text-[#B3261E]">{state.error}</p>}
+        {state.error && <p className="mt-3 text-sm text-red">{state.error}</p>}
         {state.message && <p className="mt-3 text-sm text-blue">{state.message}</p>}
       </form>
 
@@ -75,7 +75,7 @@ function Card({ w }: { w: WatchedWallet }) {
       <article className="flex flex-wrap items-center gap-4 border-b border-line py-6">
         <div className="min-w-0 flex-1">
           <p className="display text-2xl leading-tight break-all">{w.query}</p>
-          <p className={`mt-1 text-sm ${w.state === "failed" ? "text-[#B3261E]" : "text-muted"}`}>
+          <p className={`mt-1 text-sm ${w.state === "failed" ? "text-red" : "text-muted"}`}>
             {w.state === "failed" ? w.error : "Waiting for your Mac to look it up…"}
           </p>
         </div>

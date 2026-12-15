@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { logoutAction } from "../actions";
 import { LiveStatus } from "../live-status";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = { title: "Blue Rings · Signals" };
 
@@ -26,6 +27,7 @@ export default function SignalsLayout({ children }: { children: React.ReactNode 
             <Link href="/signals/wallets" className="hover:text-blue">Wallets</Link>
             <Link href="/signals/criteria" className="hover:text-blue">Criteria</Link>
             <Link href="/signals/settings" className="hover:text-blue">Settings</Link>
+            <ThemeToggle />
             <form action={logoutAction}>
               <button className="text-muted hover:text-ink">Sign out</button>
             </form>

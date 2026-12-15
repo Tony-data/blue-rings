@@ -21,7 +21,7 @@ const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "�
 /** A return as a signed % of the money it's on, e.g. "+3.8%": works for any bet size. */
 const ret = (pnl: number, on: number) => (on ? `${pnl < 0 ? "−" : "+"}${Math.abs((100 * pnl) / on).toFixed(1)}%` : "—");
 const day = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
+const tone = (x: number) => (x >= 0 ? "text-blue" : "text-red");
 
 async function Results({ searchParams }: { searchParams: PageProps<"/signals/results">["searchParams"] }) {
   const at: 5 | 15 = (await searchParams).at === "15" ? 15 : 5; // minutes after the ping we'd really buy
