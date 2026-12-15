@@ -5,6 +5,7 @@ import { currentUser } from "@/lib/signals/auth";
 import { db, getSetting, setSetting } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
 import { maybeSendReport } from "@/lib/signals/report";
+import { snapshotPnl } from "@/lib/signals/account";
 import { after } from "next/server";
 
 export type Heartbeat = {
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
   for (const [h, w] of Object.entries(all)) if (beat.at - w.at > 7 * 86_400) delete all[h];
   await setSetting("watchers", JSON.stringify(all));
   after(() => maybeSendReport().catch((err) => console.error("daily report failed", err))); // 11pm Sydney
+  after(() => snapshotPnl().catch((err) => console.error("P&L snapshot failed", err))); // hourly, for the board's curve
   // approved pings waiting to be bought: a watcher with the Polymarket key claims and buys them (api/signals/orders)
   const sql = await db();
   const orders = await sql`

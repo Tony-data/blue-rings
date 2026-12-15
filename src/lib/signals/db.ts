@@ -159,6 +159,8 @@ async function createTables(sql: ReturnType<typeof client>) {
       error text,
       created timestamptz not null default now())`,
     sql`create index if not exists sig_research_market on sig_research (market, created desc)`,
+    // the trading account's P&L once an hour (lib/signals/account.ts), for the board's curve and "today"
+    sql`create table if not exists sig_pnl (t timestamptz primary key default now(), pnl double precision not null)`,
   ]);
 }
 

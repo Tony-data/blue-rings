@@ -98,10 +98,11 @@ function matches(p: Seen, tab: Tab) {
 
 export type Research = { id: number; status: "working" | "done" | "failed"; take: string | null; line: string | null };
 
-export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn }: {
+export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account }: {
   pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>;
   held: Record<string, Held>; read: string[]; nowS: number; name: string; phone: boolean;
   research: Record<string, Research>; researchOn: boolean;
+  account?: React.ReactNode; // the trading account's P&L (server-rendered)
 }) {
   const count = new Map<string, number>();
   const nth = new Map<number, [number, number]>();
@@ -152,6 +153,8 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
           <p className="display text-6xl leading-none tabular">{waiting}</p>
         </div>
       </section>
+
+      {account}
 
       <Section id="pings" index="01" eyebrow="Watched wallets" title="Pings">
         <div role="tablist" className="mt-5 mb-4 flex flex-wrap gap-2">

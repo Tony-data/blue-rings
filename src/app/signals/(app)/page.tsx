@@ -5,6 +5,7 @@ import { pingsFor } from "@/lib/signals/pings";
 import { positions } from "@/lib/signals/positions";
 import { livePrices } from "@/lib/signals/prices";
 import { latestBriefs, marketOf, researchReady } from "@/lib/signals/research";
+import { AccountPnl } from "./account-pnl";
 import { Board } from "./board";
 
 export const maxDuration = 300; // "Research this" runs its brief after the response
@@ -28,6 +29,7 @@ async function Dashboard() {
   const research = Object.fromEntries(Object.entries(briefs).map(([m, b]) => [m, { id: b.id, status: b.status, take: b.take, line: b.takeLine }]));
   return (
     <Board pings={pings} live={prices} delayed={delayed} held={held} read={read} nowS={asOf}
-      name={user.name} phone={user.telegramLinked} research={research} researchOn={researchReady()} />
+      name={user.name} phone={user.telegramLinked} research={research} researchOn={researchReady()}
+      account={<AccountPnl />} />
   );
 }
