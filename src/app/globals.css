@@ -39,20 +39,20 @@
 
 /* Dark theme: same tokens, night values. Text contrast >= 4.5:1 on paper and surface. */
 .dark {
-  --paper: #0e1418;
-  --surface: #151c21;
-  --line: #2b3439;
-  --grid: #1f272c;
-  --stone: #5f6661;
-  --muted: #959c95;
-  --slate: #b0b7b4;
-  --ink-2: #cfd4d1;
-  --ink: #e9ecea;
+  --paper: #000; /* pure black, neutral greys (no blue tint) */
+  --surface: #0d0d0d;
+  --line: #2a2a2a;
+  --grid: #1a1a1a;
+  --stone: #5e5e5e;
+  --muted: #9a9a9a;
+  --slate: #b5b5b5;
+  --ink-2: #d4d4d4;
+  --ink: #ededed;
   --blue: #7099ff;
-  --blue-mist: #172340;
+  --blue-mist: #111a30;
   --blue-fill: #1f5bff;
-  --ink-fill: #262e34;
-  --ink-2-fill: #1c2328;
+  --ink-fill: #242424;
+  --ink-2-fill: #161616;
   --red: #ff7b72;
   --green: #4ade80;
   --heat-l: 64%;
