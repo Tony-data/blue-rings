@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const sql = await db();
 
   if (b.status === "sending") {
-    const won = await sql`update sig_orders set status = 'sending', updated = now()
+    const won = await sql`update sig_orders set status = 'sending', updated = now(), sent = now()
                           where ping_id = ${pingId} and status = 'queued' returning ping_id`;
     return Response.json({ ok: won.length === 1 });
   }

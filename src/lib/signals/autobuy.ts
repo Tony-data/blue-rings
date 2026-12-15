@@ -46,23 +46,34 @@ export async function buyerLive(withinS = 120): Promise<boolean> {
  * `capped`: it passed but the daily cap is used up, so it waits for a tap.
  */
 export async function onNewPing(pingId: number, price: number | null): Promise<{ why: string | null; queued: number | null; capped: boolean }> {
-  const why = await whyNotNow(pingId);
+  const why = await whyNotNow(pingId, { fresh: true });
   if (why) return { why, queued: null, capped: false };
   const a = await autoBuy();
   if (!a.on) return { why: null, queued: null, capped: false };
   const stake = stakeFor(price);
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
+  // Check the cap again and queue in one locked transaction: pings arriving together (Dec 2026 simulation: three at
+  // once) each read "spent so far" before any had queued, and all three bought past a $100 cap.
   const sql = await db();
-  const rows = await sql`insert into sig_orders (ping_id, status, via) values (${pingId}, 'queued', 'auto')
-                         on conflict do nothing returning ping_id`;
-  return { why: null, queued: rows.length ? stake : null, capped: false };
+  const [, rows] = (await sql.transaction([
+    sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
+    sql`insert into sig_orders (ping_id, status, via)
+        select ${pingId}, 'queued', 'auto'
+        where (select coalesce(sum(coalesce(o.usd, case when p.price between 0.1 and 0.5 then 75 else 37.5 end)), 0)
+               from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same sum as autoSpent(), stakeFor() in SQL
+               where o.via = 'auto' and o.status <> 'failed' and o.created > now() - interval '1 day') + ${stake} <= ${a.cap}
+        on conflict do nothing returning ping_id`,
+  ])) as [unknown, { ping_id: number }[]];
+  if (rows.length) return { why: null, queued: stake, capped: false };
+  const taken = (await sql`select 1 from sig_orders where ping_id = ${pingId}`).length > 0;
+  return { why: null, queued: null, capped: !taken }; // not queued: someone already approved it, or the cap filled up
 }
 
 let lastSweep = 0;
 
 /** About once a minute per server instance; every step is safe to run twice. Settings shows its last run. */
-export async function sweep() {
-  if (Date.now() - lastSweep < 60_000) return;
+export async function sweep(force = false) { // force: tests, so they needn't wait a minute between runs
+  if (!force && Date.now() - lastSweep < 60_000) return;
   lastSweep = Date.now();
   try {
     await sweepOnce();

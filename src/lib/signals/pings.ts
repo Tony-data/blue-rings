@@ -139,7 +139,9 @@ export async function markDone(userId: number, pingId: number): Promise<boolean>
 }
 
 /** Telegram Approve runs the same checks as the Waiting tab, at the moment of the tap: why not to buy, or null. */
-export async function whyNotNow(pingId: number): Promise<string | null> {
+/** fresh: the ping just arrived. Positions lag a new buy by minutes, so reading them can't say anything yet and would
+ * only add a Data API round trip (the slow, sometimes failing call) before an auto-buy. */
+export async function whyNotNow(pingId: number, { fresh = false } = {}): Promise<string | null> {
   const p = await pingById(pingId);
   if (!p) return "Ping not found";
   if (p.hold) return p.hold;
@@ -148,7 +150,8 @@ export async function whyNotNow(pingId: number): Promise<string | null> {
   const sql = await db();
   const [{ n }] = (await sql`select count(*)::int as n from sig_pings where kind = 'trade' and side = 'BUY'
                              and token_id = ${p.tokenId} and wallets = ${p.wallets} and id <= ${p.id}`) as { n: number }[];
-  const [{ prices, asOf }, { held, read }] = await Promise.all([livePrices([p.tokenId]), positions(p.wallets ? [p.wallets] : [])]);
+  const [{ prices, asOf }, { held, read }] = await Promise.all([livePrices([p.tokenId]),
+    fresh ? { held: {} as Awaited<ReturnType<typeof positions>>["held"], read: [] as string[] } : positions(p.wallets ? [p.wallets] : [])]);
   const live = prices[p.tokenId];
   const holds = held[`${p.wallets}|${p.tokenId}`] ?? (p.wallets && read.includes(p.wallets) ? null : undefined);
   return notNow({ ...p, ...assess(p, live, asOf), nowS: asOf, nthWallet: n, live, holds });

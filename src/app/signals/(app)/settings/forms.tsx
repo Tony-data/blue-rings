@@ -49,8 +49,10 @@ function Block({ index, title, children }: { index: string; title: string; child
 
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
 export type Fills = { n: number; usd: number; over: number; auto: number };
+export type Speed = { detect: number | null; pings: number; pickup: number | null; fill: number | null; total: number | null; n: number };
 type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: number;
-  sweep: { at: number; error: string | null } | null } | null;
+  sweep: { at: number; error: string | null } | null; speed: Speed | null } | null;
+const secs = (x: number | null) => (x === null ? "?" : `${x.toFixed(x < 10 ? 1 : 0)}s`);
 
 type Watcher = { beats: (Heartbeat & { live: boolean })[]; requested: number | null } | null;
 
@@ -233,6 +235,18 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                     `filled on average ${(auto.fills.over * 100).toFixed(1)}¢ ${auto.fills.over >= 0 ? "above" : "below"} the ping price. `
                   : "No real buys yet. "}
                 {auto.failed ? `${auto.failed} didn't go through (each one's reason was sent on Telegram).` : ""}
+              </p>
+            )}
+            {auto?.speed && (
+              <p className="text-sm text-muted">
+                {auto.speed.pings
+                  ? `Speed: pings reach the website a median ${secs(auto.speed.detect)} after the wallet's trade ` +
+                    `(${auto.speed.pings} in the last 24 hours). `
+                  : ""}
+                {auto.speed.n
+                  ? `Auto-buys fill a median ${secs(auto.speed.total)} after the trade (${auto.speed.n} buys): ` +
+                    `${secs(auto.speed.pickup)} for the buyer to pick it up, ${secs(auto.speed.fill)} for Polymarket to fill it.`
+                  : "No timed auto-buys yet."}
               </p>
             )}
             {auto && (
