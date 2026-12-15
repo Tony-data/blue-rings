@@ -32,9 +32,8 @@ async function Pair({ searchParams }: { searchParams: PageProps<"/signals/pair">
     <>
       <p className="mt-6 text-ink-2">
         A computer is asking to connect to {user.isAdmin ? "Signals as the watcher and your approve helper" : "your approvals"}.
-        Check it shows the same code:
+        Type the 6-digit code it shows. If you didn&apos;t just press Connect on your own computer, close this page.
       </p>
-      <p className="display mt-4 text-6xl tracking-[0.2em] text-blue tabular">{rows[0].code}</p>
       <PairButton id={id as string} />
     </>
   );

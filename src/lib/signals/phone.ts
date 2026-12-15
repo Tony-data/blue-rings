@@ -61,10 +61,11 @@ export function buttons(pingId: number) {
 }
 
 /** A plain message to everyone who linked Telegram (auto-buy notes). Failures are logged, never thrown. */
+/** A note about the account's money (fills, failed buys, auto-buy down): owners only, it's their account. */
 export async function telegramAll(text: string) {
   if (!(await telegramConfigured())) return;
   const sql = await db();
-  const users = (await sql`select telegram_chat_id from sig_users where telegram_chat_id is not null`) as {
+  const users = (await sql`select telegram_chat_id from sig_users where telegram_chat_id is not null and is_admin`) as {
     telegram_chat_id: string;
   }[];
   await Promise.all(users.map((u) =>
@@ -80,25 +81,27 @@ export async function telegramAll(text: string) {
 export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline" | "body" | "url" | "reasons" | "hold" | "side">,
   { note = p.hold, approvable = !p.hold && p.side !== "SELL" }: { note?: string | null; approvable?: boolean } = {}) {
   const sql = await db();
-  const users = (await sql`select id, telegram_chat_id, pushover_user from sig_users`) as {
+  const users = (await sql`select id, telegram_chat_id, pushover_user, is_admin from sig_users`) as {
     id: number;
     telegram_chat_id: string | null;
     pushover_user: string | null;
+    is_admin: boolean;
   }[];
   const [tg, po] = await Promise.all([telegramConfigured(), pushoverToken()]);
   await Promise.all(
     users.map(async (u) => {
       if (u.telegram_chat_id && tg) {
+        const buttons_ = approvable && u.is_admin; // only an owner's Approve buys: others get the ping to read
         try {
           const r = await telegram("sendMessage", {
             chat_id: u.telegram_chat_id,
             text: (messageText(p, p.reasons) + (note ? `\n\n${note}` : "")).slice(0, 4000),
-            ...(approvable ? { reply_markup: buttons(p.id) } : {}), // everything else: information only
+            ...(buttons_ ? { reply_markup: buttons(p.id) } : {}), // everything else: information only
             link_preview_options: { is_disabled: true },
           });
           if (r.ok && r.result) {
             await sql`insert into sig_tg_messages (ping_id, user_id, chat_id, message_id, closed)
-                      values (${p.id}, ${u.id}, ${u.telegram_chat_id}, ${r.result.message_id}, ${!approvable})
+                      values (${p.id}, ${u.id}, ${u.telegram_chat_id}, ${r.result.message_id}, ${!buttons_})
                       on conflict do nothing`;
           } else console.error("telegram send failed", r.description);
         } catch (err) {

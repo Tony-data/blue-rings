@@ -12,6 +12,6 @@ export default function WalletsPage() {
 }
 
 async function Wallets() {
-  await requireUser();
-  return <WalletList wallets={await listWallets()} />;
+  const user = await requireUser();
+  return <WalletList wallets={await listWallets()} owner={user.isAdmin} />;
 }

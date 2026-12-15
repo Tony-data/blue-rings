@@ -83,11 +83,12 @@ export async function POST(request: Request) {
   let order: Order | null = null;
   if (id && b.notify === true) {
     // a buy: check it like the Waiting tab does; buttons only if it passes, and auto-buy (if on) queues it now
-    const now = kind === "trade" && side === "BUY" && !hold ? await onNewPing(id, num(b.price)) : null;
+    const now = kind === "trade" && side === "BUY" && !hold ? await onNewPing(id, num(b.price), wallets) : null;
     const note = !now ? hold
       : now.why ? `Can't be approved: ${now.why}`
       : now.queued ? `🤖 Auto-buying $${now.queued}`
-      : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway" : null;
+      : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway"
+      : now.manual ? `Auto-buy skips ${wallets}: Approve to buy it` : null;
     if (now?.queued && tokenId) order = { ping_id: id, token_id: tokenId, price: num(b.price), title: str(b.title, 500), outcome: str(b.outcome, 200) };
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
       await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },

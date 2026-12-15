@@ -12,7 +12,14 @@ import { whyNotNow } from "./pings";
 import { stakeFor } from "./prices";
 
 export type AutoBuy = { on: boolean; cap: number }; // cap: dollars per rolling 24 hours, auto-buys only
-const DEFAULT: AutoBuy = { on: false, cap: 300 };
+// $1,000: in 6 months of backtested auto-buys the busiest day spent $938 (51 days passed $300, which cut recent profit
+// from +$4,939 to +$759), so it only stops a runaway bug (signals-quant, 16 Dec 2026)
+const DEFAULT: AutoBuy = { on: false, cap: 1000 };
+
+/** Wallets whose pings still come and can be approved, but are never bought without a tap: never backtested, rejected
+ * by the wallet search, and losing under today's checks over the last 60 days (Car −$5.2k, eightpenguins −$4.0k at
+ * $1k a bet). Ando, 16 Dec 2026. Matched on the ping's wallet label, any case. */
+export const NO_AUTO_BUY = ["car", "eightpenguins"];
 const WINDOW_S = 15 * 60; // same as MAX_AGE_S in prices.ts: a ping older than this is nothing to act on
 const DOWN_S = 5 * 60;
 
@@ -45,11 +52,13 @@ export async function buyerLive(withinS = 120): Promise<boolean> {
  * `why`: the reason it can't be approved (no buttons on Telegram), or null. `queued`: the stake auto-buy queued.
  * `capped`: it passed but the daily cap is used up, so it waits for a tap.
  */
-export async function onNewPing(pingId: number, price: number | null): Promise<{ why: string | null; queued: number | null; capped: boolean }> {
+export async function onNewPing(pingId: number, price: number | null, wallets: string | null = null):
+    Promise<{ why: string | null; queued: number | null; capped: boolean; manual?: boolean }> {
   const why = await whyNotNow(pingId, { fresh: true });
   if (why) return { why, queued: null, capped: false };
   const a = await autoBuy();
   if (!a.on) return { why: null, queued: null, capped: false };
+  if (wallets && NO_AUTO_BUY.includes(wallets.trim().toLowerCase())) return { why: null, queued: null, capped: false, manual: true };
   const stake = stakeFor(price);
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
   // Check the cap again and queue in one locked transaction: pings arriving together (Dec 2026 simulation: three at
