@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { Bought } from "@/lib/signals/account";
 import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
 import { assess, copyPnl, COPY_USD, DELAYS, notNow, orderUrl, POSITIONS_LAG_S, type Delayed, type Live } from "@/lib/signals/prices";
 import { TAKE } from "@/lib/signals/research-take";
-import { decideAction, researchAction } from "../actions";
+import { autoBuyAction, decideAction, researchAction } from "../actions";
 
 const REFRESH_MS = 60_000; // prices; new pings refresh at once via the live badge (signals:latest)
 const TABS = ["Waiting", "Missed", "Finished", "Approved", "Skipped", "Good", "Bad", "All"] as const;
@@ -99,11 +99,12 @@ function matches(p: Seen, tab: Tab) {
 
 export type Research = { id: number; status: "working" | "done" | "failed"; take: string | null; line: string | null };
 
-export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account, bought }: {
+export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account, bought, auto }: {
   pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>;
   held: Record<string, Held>; read: string[]; nowS: number; name: string; phone: boolean;
   research: Record<string, Research>; researchOn: boolean;
   account?: React.ReactNode; // the trading account's P&L (server-rendered)
+  auto?: { on: boolean; cap: number; spent: number } | null; // owners only: the "Buy without a tap" switch
   bought: Record<number, Bought> | null; // real Polymarket buys of each approved ping (null: couldn't read)
 }) {
   const count = new Map<string, number>();
@@ -158,9 +159,12 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
             </p>
           )}
         </div>
-        <div className="bg-blue px-8 py-6 text-white">
-          <p className="eyebrow text-white/70">Waiting for you</p>
-          <p className="display text-6xl leading-none tabular">{waiting}</p>
+        <div className="grid gap-3">
+          {auto && <AutoBuySwitch auto={auto} />}
+          <div className="bg-blue px-8 py-6 text-white">
+            <p className="eyebrow text-white/70">Waiting for you</p>
+            <p className="display text-6xl leading-none tabular">{waiting}</p>
+          </div>
         </div>
       </section>
 
@@ -326,6 +330,27 @@ function ResearchLine({ p }: { p: Seen }) {
     <form action={researchAction.bind(null, p.id)} className="mt-2">
       <button className="text-sm text-blue underline-offset-4 hover:underline">
         {r?.status === "failed" ? "Research failed · try again" : "Research this"}
+      </button>
+    </form>
+  );
+}
+
+/** Owners: the Settings page's "Buy without a tap" on the board, one press to flip it (same action, same cap). */
+function AutoBuySwitch({ auto }: { auto: { on: boolean; cap: number; spent: number } }) {
+  const [state, save, pending] = useActionState(autoBuyAction, { error: null, tries: 0 });
+  return (
+    <form action={save} className="flex items-center justify-between gap-4 border border-line px-4 py-3">
+      <input type="hidden" name="cap" value={auto.cap} />
+      {!auto.on && <input type="hidden" name="on" value="on" />}
+      <div className="text-sm">
+        <p className="font-medium">Buy without a tap</p>
+        <p className={state.error ? "text-red" : "text-muted"}>
+          {state.error ?? (auto.on ? `$${auto.spent.toFixed(0)} of $${auto.cap} today` : "Off: only Approve buys")}
+        </p>
+      </div>
+      <button role="switch" aria-checked={auto.on} aria-label="Buy without a tap" disabled={pending}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${auto.on ? "bg-blue" : "bg-line"}`}>
+        <span className={`absolute top-1 left-1 h-5 w-5 rounded-full bg-white transition-transform ${auto.on ? "translate-x-5" : ""}`} />
       </button>
     </form>
   );
