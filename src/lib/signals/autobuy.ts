@@ -86,6 +86,18 @@ export async function sweep() {
   for (const p of dropped)
     await telegramAll(`⚠️ Didn't buy ${p.outcome ?? "?"} · ${p.title ?? ""}: the buying computer was offline for 15 minutes.\n${p.url}`);
 
+  // 2b. Orders a computer claimed but never reported on (asleep, crashed, lost its connection): don't leave them showing
+  //     "Buying now" forever. Not matched against the account's trades: a buy by hand in the same market would look
+  //     the same (15 Dec 2026: Ando bought the ping's market by hand while the claimed auto-buy never ran).
+  const unknown = (await sql`
+    update sig_orders o set status = 'failed', updated = now(),
+      error = 'the buying computer took the order but never reported back: check Polymarket before assuming it bought'
+    from sig_pings p where p.id = o.ping_id and o.status = 'sending' and o.updated < now() - interval '10 minutes'
+    returning p.title, p.outcome, p.url`) as { title: string | null; outcome: string | null; url: string }[];
+  for (const p of unknown)
+    await telegramAll(`⚠️ Not sure ${p.outcome ?? "?"} · ${p.title ?? ""} was bought: the buying computer took the order 10+ minutes ago ` +
+      `and never reported back. Check Polymarket before counting on it.\n${p.url}`);
+
   // 3. The buying computer went quiet, or came back. Only once a watcher has ever said it buys.
   const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
   const buyers = Object.values(watchers).filter((w) => w.autobuy);
