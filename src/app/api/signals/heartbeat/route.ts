@@ -45,14 +45,12 @@ export async function POST(request: Request) {
   await setSetting("watchers", JSON.stringify(all));
   after(() => maybeSendReport().catch((err) => console.error("daily report failed", err))); // 11pm Sydney
   // approved pings waiting to be bought: a watcher with the Polymarket key claims and buys them (api/signals/orders)
-  // AUTO-BUY OFF (15 Dec 2026): Ando's account bought $807.80 of the wrong market (2027, not the pinged 2026) at 22:07.
-  // Watchers get no orders until that is explained and fixed. To turn back on, delete the `false &&`.
   const sql = await db();
-  const orders = false as boolean && await sql`
+  const orders = await sql`
     select p.id as ping_id, p.token_id, p.price, p.title, p.outcome from sig_orders o join sig_pings p on p.id = o.ping_id
     where o.status = 'queued' and o.created > now() - interval '15 minutes' order by o.created limit 20`;
   // an owner pressed "Update & restart watcher": the Mac acts on a request newer than its own start
-  return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null, orders: orders || [] });
+  return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null, orders });
 }
 
 export async function GET() {
