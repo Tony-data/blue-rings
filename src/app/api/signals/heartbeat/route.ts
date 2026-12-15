@@ -11,6 +11,7 @@ export type Heartbeat = {
   at: number; ago: number | null; error: string | null; wallets: number;
   version: string | null; started: number | null; updateError: string | null; // running commit, start, last update failure
   host: string | null; // which computer: Tony's Mac or Ando's backup PC
+  autobuy?: boolean; // this computer has the Polymarket key, so it buys approved pings
 };
 /** The latest heartbeat from each watcher, by host; ones silent for a week are dropped. */
 export type Watchers = Record<string, Heartbeat>;
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     started: num(b.started),
     updateError: text(b.update_error, 300),
     host: text(b.host, 60),
+    autobuy: b.autobuy === true,
   };
   // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watchers" keeps each one
   await setSetting("heartbeat", JSON.stringify(beat));
