@@ -26,7 +26,7 @@ const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
 async function Results({ searchParams }: { searchParams: PageProps<"/signals/results">["searchParams"] }) {
   const at: 5 | 15 = (await searchParams).at === "15" ? 15 : 5; // minutes after the ping we'd really buy
   const user = await requireUser();
-  const pings = await pingsFor(user.id, 5000);
+  const pings = await pingsFor(user.id, 5000, true); // lean: no long text
   const buys = pings.filter((p) => p.kind === "trade" && p.side === "BUY" && p.tokenId && p.price !== null);
   const { prices: live, asOf } = await livePrices(buys.map((p) => p.tokenId!));
   const paper = paperPings(pings);

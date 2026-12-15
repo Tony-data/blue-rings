@@ -41,9 +41,16 @@ async function fetchChunk(ids: string[], closed: boolean): Promise<Market[]> {
 /** Prices by token id, plus `asOf`: when they were read (seconds), so "too late" is judged at that moment. */
 export async function livePrices(tokenIds: string[]): Promise<{ prices: Record<string, Live>; asOf: number }> {
   const ids = [...new Set(tokenIds)];
-  const chunks = Array.from({ length: Math.ceil(ids.length / CHUNK) }, (_, i) => ids.slice(i * CHUNK, (i + 1) * CHUNK));
-  const markets = (await Promise.all(chunks.flatMap((c) => [fetchChunk(c, false), fetchChunk(c, true)]))).flat();
+  const split = (xs: string[]) => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));
   const out: Record<string, Live> = {};
+  // open markets first; ask for closed ones only for the tokens still missing (was both for every chunk: 2x the calls)
+  read((await Promise.all(split(ids).map((c) => fetchChunk(c, false)))).flat(), out);
+  const missing = ids.filter((t) => !(t in out));
+  if (missing.length) read((await Promise.all(split(missing).map((c) => fetchChunk(c, true)))).flat(), out);
+  return { prices: out, asOf: Date.now() / 1000 };
+}
+
+function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<string, Live>) {
   for (const m of markets) {
     try {
       const tokens = JSON.parse(m.clobTokenIds ?? "[]") as string[];
@@ -60,7 +67,6 @@ export async function livePrices(tokenIds: string[]): Promise<{ prices: Record<s
       // malformed market: skip it
     }
   }
-  return { prices: out, asOf: Date.now() / 1000 };
 }
 
 /** Dollars per approved ping: more where the backtest made most of its money (10-50¢), less elsewhere; the watcher's

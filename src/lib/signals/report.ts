@@ -107,12 +107,16 @@ export async function maybeSendReport(now = new Date()) {
   // ponytail: no watcher heartbeat between 11pm and midnight = no report that day; add a Vercel cron if that bites
   if (hour < HOUR || !(await telegramConfigured())) return;
   const sql = await db();
+  if ((await sql`select 1 from sig_settings where key = 'report_day' and value = ${day}`).length) return; // sent today
+  // build it before claiming the day: a failure (Polymarket down, a bad query) leaves the day unclaimed, so the next
+  // heartbeat tries again instead of the report silently never going out
+  // ponytail: a report that keeps failing is retried every heartbeat until midnight; add backoff if that ever costs
+  const { text } = await reportText(now.getTime() / 1000);
   const claimed = await sql`
     insert into sig_settings values ('report_day', ${day})
     on conflict (key) do update set value = excluded.value where sig_settings.value <> excluded.value
     returning key`; // atomic: two watchers' heartbeats can't both send it
   if (!claimed.length) return;
-  const { text } = await reportText(now.getTime() / 1000);
   const users = (await sql`select telegram_chat_id from sig_users where telegram_chat_id is not null`) as {
     telegram_chat_id: string;
   }[];

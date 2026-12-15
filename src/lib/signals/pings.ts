@@ -75,12 +75,20 @@ export function toPing(r: Row): Ping {
 }
 
 /** The latest pings with this person's decisions. */
-export async function pingsFor(userId: number, limit = 300): Promise<Ping[]> {
+export async function pingsFor(userId: number, limit = 300, lean = false): Promise<Ping[]> {
   const sql = await db();
-  const rows = (await sql`
+  // lean: everything but the long text (body, reasons, fill text), for pages that only count and price pings (Results)
+  const rows = (await (lean
+    ? sql`
+    select p.id, p.trade_ts, p.received, p.kind, p.headline, p.url, p.wallets, p.side, p.outcome, p.title, p.price, p.usd,
+      p.grade, p.price_now, p.move_from, p.move_secs, p.n_trades, p.n_wallets, p.fill_ok, p.token_id, p.condition_id,
+      p.hold, p.delayed, d.status, d.via, d.done from sig_pings p
+    left join sig_decisions d on d.ping_id = p.id and d.user_id = ${userId}
+    order by p.trade_ts desc, p.id desc limit ${limit}`
+    : sql`
     select p.*, d.status, d.via, d.done from sig_pings p
     left join sig_decisions d on d.ping_id = p.id and d.user_id = ${userId}
-    order by p.trade_ts desc, p.id desc limit ${limit}`) as Row[];
+    order by p.trade_ts desc, p.id desc limit ${limit}`)) as Row[];
   return rows.map(toPing);
 }
 

@@ -53,7 +53,7 @@ async function createTables(sql: ReturnType<typeof client>) {
       last_used timestamptz)`,
     sql`create table if not exists sig_pings (
       id serial primary key,
-      source_id int not null unique,
+      source_id bigint not null unique,
       received timestamptz not null default now(),
       trade_ts bigint not null,
       kind text not null,
@@ -87,10 +87,16 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`alter table sig_pings add column if not exists delayed jsonb`,
     // two watchers (Mac + backup PC) send the same pings: source ids are a 48-bit hash of the trade, and `dedupe`
     // (kind|token|side|trade time|wallets) is unique, so the second copy of a ping is dropped, not stored or sent
-    sql`alter table sig_pings alter column source_id type bigint`,
+    // one-off migrations, guarded so a cold start doesn't lock sig_pings or scan it once they've run
+    sql`do $$ begin
+      if (select data_type from information_schema.columns where table_name = 'sig_pings' and column_name = 'source_id') <> 'bigint'
+      then alter table sig_pings alter column source_id type bigint; end if; end $$`,
     sql`alter table sig_pings add column if not exists dedupe text`,
-    sql`update sig_pings set dedupe = concat_ws('|', kind, coalesce(token_id, ''), coalesce(side, ''), trade_ts, coalesce(wallets, ''))
-        where dedupe is null and id in (select min(id) from sig_pings group by kind, token_id, side, trade_ts, wallets)`,
+    sql`do $$ begin
+      if exists (select 1 from sig_pings where dedupe is null) then
+        update sig_pings set dedupe = concat_ws('|', kind, coalesce(token_id, ''), coalesce(side, ''), trade_ts, coalesce(wallets, ''))
+        where dedupe is null and id in (select min(id) from sig_pings group by kind, token_id, side, trade_ts, wallets);
+      end if; end $$`,
     sql`create unique index if not exists sig_pings_dedupe on sig_pings (dedupe)`,
     // auto-buy: one buy per approved ping ($75 at 10-50¢, $37.50 else) (queued -> sending -> filled / failed), see api/signals/orders
     sql`create table if not exists sig_orders (
