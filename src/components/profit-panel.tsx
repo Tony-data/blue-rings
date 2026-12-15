@@ -26,12 +26,12 @@ const RANGES = [
 type RangeKey = (typeof RANGES)[number]["key"];
 
 // Chart colours (match globals.css tokens)
-const BLUE = "#0149fd";
-const SLATE = "#4d5558";
-const GRID = "#e7e9e7";
-const AXIS_TEXT = "#646a64";
-const CROSSHAIR = "#989c94";
-const SURFACE = "#f4f5f3";
+const BLUE = "var(--blue)";
+const SLATE = "var(--slate)";
+const GRID = "var(--grid)";
+const AXIS_TEXT = "var(--muted)";
+const CROSSHAIR = "var(--stone)";
+const SURFACE = "var(--paper)";
 
 export function ProfitPanel({ series }: { series: PnlPoint[] }) {
   const [range, setRange] = useState<RangeKey>("ALL");

@@ -2,11 +2,11 @@
 import { lastError, livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
-const tone = (x: number) => (x >= 0 ? "text-[#15803D]" : "text-[#B3261E]");
-/** Green for profit, red for loss; the bigger the % the more vivid (full at 25%). Lightness stays put so it reads. */
+const tone = (x: number) => (x >= 0 ? "text-green" : "text-red");
+/** Green for profit, red for loss; the bigger the % the more vivid (full at 25%). Lightness comes from --heat-l (lighter in dark mode) so it reads on either. */
 const heat = (pct: number) => {
   const k = Math.min(Math.abs(pct) / 25, 1);
-  return { color: `hsl(${pct >= 0 ? 142 : 0} ${Math.round(20 + 70 * k)}% ${Math.round(40 - 6 * k)}%)` };
+  return { color: `hsl(${pct >= 0 ? 142 : 0} ${Math.round(20 + 70 * k)}% calc(var(--heat-l) - ${Math.round(6 * k)}%))` };
 };
 const when = (t: number) =>
   new Date(t * 1000).toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

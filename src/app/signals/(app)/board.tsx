@@ -17,7 +17,7 @@ type Tab = (typeof TABS)[number];
 
 const VERDICT: Record<string, { label: string; cls: string }> = {
   good: { label: "Looks good", cls: "bg-blue text-white" },
-  bad: { label: "Looks bad", cls: "bg-[#B3261E] text-white" },
+  bad: { label: "Looks bad", cls: "bg-red text-white" },
   neutral: { label: "Mixed", cls: "bg-line text-ink-2" },
   exit: { label: "Exit", cls: "bg-line text-ink-2" },
   move: { label: "Fast move", cls: "bg-blue text-white" },
@@ -241,7 +241,7 @@ function Row({ p }: { p: Seen }) {
         {(() => {
           const h = history(p);
           return h ? (
-            <p className={`mt-2 text-sm ${h.s.avg >= 0 ? "text-blue" : "text-[#B3261E]"}`}>
+            <p className={`mt-2 text-sm ${h.s.avg >= 0 ? "text-blue" : "text-red"}`}>
               Pings like this ({h.what}): {h.s.avg >= 0 ? "+" : "−"}{Math.abs(Math.round(h.s.avg * 100))}¢ per $1 on average,{" "}
               {Math.round(h.s.win * 100)}% won ({h.s.n} pings, {track.period})
             </p>
@@ -252,7 +252,7 @@ function Row({ p }: { p: Seen }) {
         {p.reasons.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-sm">
             {p.reasons.map(([sign, text], i) => (
-              <li key={i} className={sign === "+" ? "text-blue" : sign === "-" ? "text-[#B3261E]" : "text-muted"}>
+              <li key={i} className={sign === "+" ? "text-blue" : sign === "-" ? "text-red" : "text-muted"}>
                 {sign || "·"} {text}
               </li>
             ))}
@@ -285,7 +285,7 @@ function IfBought({ p }: { p: Seen }) {
     ...DELAYS.map((m): [string, number | undefined] => [`+${m} min`, p.delayed[m]]),
   ];
   return (
-    <div className="w-full min-w-[13rem] border border-line bg-white/60 p-3 text-sm md:w-auto">
+    <div className="w-full min-w-[13rem] border border-line bg-surface p-3 text-sm md:w-auto">
       <p className="eyebrow mb-2 text-muted">If you bought ${COPY_USD.toLocaleString()}</p>
       <table className="w-full tabular">
         <tbody>
@@ -295,7 +295,7 @@ function IfBought({ p }: { p: Seen }) {
               <tr key={label}>
                 <td className="py-0.5 pr-3 text-muted">{label}</td>
                 <td className="py-0.5 pr-3 text-right text-muted">{price === undefined ? "" : cents(price)}</td>
-                <td className={`py-0.5 text-right font-medium ${v === null ? "text-muted" : v >= 0 ? "text-blue" : "text-[#B3261E]"}`}>
+                <td className={`py-0.5 text-right font-medium ${v === null ? "text-muted" : v >= 0 ? "text-blue" : "text-red"}`}>
                   {v === null ? "—" : money(v)}
                 </td>
               </tr>

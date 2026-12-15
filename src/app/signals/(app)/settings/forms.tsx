@@ -31,7 +31,7 @@ const outline = "rounded-full border border-line px-5 py-2 text-sm hover:border-
 
 function Note({ s }: { s: FormState }) {
   return (
-    <p role="status" className={`mt-3 min-h-5 text-sm ${s.error ? "text-[#B3261E]" : "text-blue"}`}>
+    <p role="status" className={`mt-3 min-h-5 text-sm ${s.error ? "text-red" : "text-blue"}`}>
       {s.error ?? s.message ?? ""}
     </p>
   );
@@ -180,7 +180,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
               <div key={b.host ?? "watcher"} className="mt-2">
                 <p>
                   <b>{b.host ?? "Watcher"}</b>{" "}
-                  <span className={b.live ? "text-blue" : "text-[#B3261E]"}>
+                  <span className={b.live ? "text-blue" : "text-red"}>
                     {b.live ? "live" : `last seen ${at(b.at)}`}
                   </span>
                   {b.version && <>{" · running "}
@@ -193,8 +193,8 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                 {watcher.requested && (!b.started || watcher.requested > b.started) && !b.updateError && (
                   <p className="text-muted">Restart requested {at(watcher.requested)}: waiting for this computer.</p>
                 )}
-                {b.updateError && <p className="text-[#B3261E]">Last update failed: {b.updateError}</p>}
-                {b.autobuy && b.autobuyError && <p className="text-[#B3261E]">Last auto-buy problem: {b.autobuyError}</p>}
+                {b.updateError && <p className="text-red">Last update failed: {b.updateError}</p>}
+                {b.autobuy && b.autobuyError && <p className="text-red">Last auto-buy problem: {b.autobuyError}</p>}
               </div>
             ))}
             <p className="mt-3 text-sm text-muted">
@@ -236,7 +236,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
               </p>
             )}
             {auto && (
-              <p className={`text-sm ${auto.sweep?.error ? "text-[#B3261E]" : "text-muted"}`}>
+              <p className={`text-sm ${auto.sweep?.error ? "text-red" : "text-muted"}`}>
                 {auto.sweep
                   ? `Checks (expire old Telegram buttons, stuck orders, offline alerts) last ran ${at(auto.sweep.at)}` +
                     (auto.sweep.error ? `: failed, ${auto.sweep.error}` : ".")

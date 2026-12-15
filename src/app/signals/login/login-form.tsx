@@ -20,7 +20,7 @@ export function SignalsLoginForm() {
           aria-invalid={state.error ? true : undefined} aria-describedby="signals-login-error"
           className="mt-2 block h-12 w-full border border-line bg-surface px-4 text-ink outline-none focus:border-blue" />
       </label>
-      <p id="signals-login-error" role="alert" className="min-h-5 text-sm text-[#B3261E]">{state.error ?? ""}</p>
+      <p id="signals-login-error" role="alert" className="min-h-5 text-sm text-red">{state.error ?? ""}</p>
       <button type="submit" disabled={pending}
         className="h-12 w-full rounded-full bg-blue font-medium text-white transition-colors hover:bg-blue-deep disabled:opacity-60">
         {pending ? "Signing in…" : "Sign in"}
