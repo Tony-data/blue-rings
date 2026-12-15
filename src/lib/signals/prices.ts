@@ -116,6 +116,13 @@ const LONGSHOT = 0.1, MAX_END_DAYS = 30, NO_ROOM = 0.99;
  * today's rules (also for pings sent before a rule existed) plus whether it's still worth buying. Waiting shows only
  * pings that pass; the rest go to Missed with this reason, and Telegram Approve refuses them (pings.ts · whyNotNow). Crypto/sports comes from the watcher's stored hold.
  */
+/**
+ * Polymarket's positions list lags a new buy (and the site caches it for a minute): right after a ping the wallet's
+ * fresh position is often missing, which read as "sold out" and refused 2 good Telegram approvals on 15 Dec 2026.
+ * A missing position only counts as sold once the trade is this old.
+ */
+export const POSITIONS_LAG_S = 30 * 60;
+
 export function notNow(p: {
   late: string | null; kind: string; side: string | null; price: number | null; tradeTs: number; nowS: number;
   nthWallet: number; wallets: string | null; live?: Live; holds?: Held | null;
@@ -128,7 +135,9 @@ export function notNow(p: {
   if (l.end && l.end < p.nowS) return "Past its end date";
   if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
   if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
-  if (p.holds === null || (p.holds && p.holds.value < 1)) return `${p.wallets} has sold out`; // an emptied position lingers at $0
+  // ponytail: a buy-then-sell inside 30 min still passes; check the wallet's SELL pings if that ever matters
+  const missing = p.holds === null && p.nowS - p.tradeTs > POSITIONS_LAG_S;
+  if (missing || (p.holds && p.holds.value < 1)) return `${p.wallets} has sold out`; // an emptied position lingers at $0
   return null;
 }
 
