@@ -139,7 +139,7 @@ function Equity({ pts }: { pts: { t: number; v: number }[] }) {
 function Groups({ rows, first }: { rows: Group[]; first: string }) {
   if (!rows.length) return <p className="py-6 text-muted">No bets yet.</p>;
   return (
-    <table className="w-full text-sm tabular">
+    <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-sm tabular">
       <thead className="eyebrow text-left text-muted">
         <tr className="border-b border-line">
           <th className="py-2 pr-3">{first}</th><th className="py-2 pr-3 text-right">Bets</th>
@@ -159,7 +159,7 @@ function Groups({ rows, first }: { rows: Group[]; first: string }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -176,7 +176,7 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
   return (
     <>
       <h3 className="eyebrow mt-10 mb-2 text-muted">How fast the edge fades (average return per bet, worth now)</h3>
-      <table className="w-full text-sm tabular">
+      <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-sm tabular">
         <thead className="eyebrow text-left text-muted">
           <tr className="border-b border-line">
             <th className="py-2 pr-3">Wallet</th><th className="py-2 pr-3 text-right">Bets</th>
@@ -195,7 +195,7 @@ function Decay({ paper, delayed, live }: { paper: Ping[]; delayed: Record<number
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

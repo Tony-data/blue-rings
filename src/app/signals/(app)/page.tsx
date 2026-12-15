@@ -30,6 +30,6 @@ async function Dashboard() {
   return (
     <Board pings={pings} live={prices} delayed={delayed} held={held} read={read} nowS={asOf}
       name={user.name} phone={user.telegramLinked} research={research} researchOn={researchReady()}
-      account={<AccountPnl />} />
+      account={<Suspense fallback={null}><AccountPnl /></Suspense>} />
   );
 }

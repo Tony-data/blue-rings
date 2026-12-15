@@ -80,6 +80,7 @@ async function createTables(sql: ReturnType<typeof client>) {
       fill_text text,
       notified boolean not null default false)`,
     sql`create index if not exists sig_pings_trade_ts on sig_pings (trade_ts desc)`,
+    sql`create index if not exists sig_pings_token_wallet on sig_pings (token_id, wallets, trade_ts)`,
     // why a ping can't be approved (a repeat add, a longshot, an agreement note); null = approvable
     sql`alter table sig_pings add column if not exists hold text`,
     // the price 1, 5 and 15 minutes after the ping, saved once read: Polymarket drops 1-minute prices after ~7 days
