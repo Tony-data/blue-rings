@@ -1,5 +1,5 @@
 /** The trading account's real P&L on the board: all-time, today (Sydney), and an hourly curve ending at the live value. */
-import { livePoint, pnlHistory } from "@/lib/signals/account";
+import { livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
 const tone = (x: number) => (x >= 0 ? "text-blue" : "text-[#B3261E]");
@@ -7,7 +7,7 @@ const when = (t: number) =>
   new Date(t * 1000).toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export async function AccountPnl() {
-  const [live, { pts, dayStart }] = await Promise.all([livePoint(), pnlHistory()]);
+  const [live, { pts, dayStart }, bets, resting] = await Promise.all([livePoint(), pnlHistory(), openBets(), openOrders()]);
   const now = live?.v ?? null;
   const line = live ? [...pts, live] : pts;
   return (
@@ -22,6 +22,48 @@ export async function AccountPnl() {
         {now === null ? "Polymarket can't be read right now." : "Live from Polymarket, fees included. Open bets at today's prices."}
       </p>
       <Curve pts={line} />
+      <h3 className="eyebrow mt-8 text-muted">Open bets{bets ? ` · ${bets.length}` : ""}</h3>
+      {bets === null ? <p className="mt-2 text-muted">Polymarket can&apos;t be read right now.</p>
+        : !bets.length ? <p className="mt-2 text-muted">None open.</p> : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm tabular">
+            <thead className="text-left text-muted">
+              <tr><th className="py-2 pr-3 font-normal">Bet</th><th className="pr-3 text-right font-normal">Shares</th>
+                <th className="pr-3 text-right font-normal">Bought at</th><th className="pr-3 text-right font-normal">Now</th>
+                <th className="pr-3 text-right font-normal">Worth</th><th className="text-right font-normal">P&amp;L</th></tr>
+            </thead>
+            <tbody>
+              {bets.map((b) => (
+                <tr key={b.token_id} className="border-t border-line">
+                  <td className="py-2 pr-3"><a className="hover:underline" href={b.url} target="_blank" rel="noreferrer">
+                    <b>{b.outcome}</b> · {b.title}</a></td>
+                  <td className="pr-3 text-right">{b.current_size.toFixed(1)}</td>
+                  <td className="pr-3 text-right">{(b.avg_price * 100).toFixed(1)}¢</td>
+                  <td className="pr-3 text-right">{(b.current_price * 100).toFixed(1)}¢</td>
+                  <td className="pr-3 text-right">${b.current_value.toFixed(2)}</td>
+                  <td className={`text-right ${tone(b.pnl)}`}>{money(b.pnl)}
+                    {b.total_cost_usdc ? <span className="text-muted"> ({b.pnl >= 0 ? "+" : "−"}{Math.abs((b.pnl / b.total_cost_usdc) * 100).toFixed(1)}%)</span> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <h3 className="eyebrow mt-8 text-muted">Open orders{resting.at ? ` · read ${when(resting.at)}` : ""}</h3>
+      {resting.queued.map((q, i) => (
+        <p key={`q${i}`} className="mt-2 text-sm">Buying now: <b>{q.outcome}</b> · {q.title} <span className="text-muted">(approved {when(q.since)})</span></p>
+      ))}
+      {resting.at === null ? (
+        <p className="mt-2 text-sm text-muted">Waiting for the buying computer to report them (it reads them once a minute with the account&apos;s key).</p>
+      ) : !resting.orders.length ? (
+        !resting.queued.length && <p className="mt-2 text-sm text-muted">None: nothing is waiting to fill.</p>
+      ) : resting.orders.map((o) => (
+        <p key={o.id ?? o.token_id} className="mt-2 text-sm">
+          <b>{o.side === "SELL" ? "Sell" : "Buy"} {o.outcome}</b> at {(o.price * 100).toFixed(1)}¢ ·{" "}
+          {o.url ? <a className="hover:underline" href={o.url} target="_blank" rel="noreferrer">{o.title ?? "market"}</a> : (o.title ?? o.token_id.slice(0, 10))}
+          <span className="text-muted"> · {(o.size - o.matched).toFixed(1)} of {o.size.toFixed(1)} shares left (${((o.size - o.matched) * o.price).toFixed(2)})</span>
+        </p>
+      ))}
     </section>
   );
 }
