@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
-import { assess, copyPnl, COPY_USD, DELAYS, notNow, orderUrl, type Delayed, type Live } from "@/lib/signals/prices";
+import { assess, copyPnl, COPY_USD, DELAYS, notNow, orderUrl, POSITIONS_LAG_S, type Delayed, type Live } from "@/lib/signals/prices";
 import { TAKE } from "@/lib/signals/research-take";
 import { decideAction, researchAction } from "../actions";
 
@@ -49,7 +49,7 @@ function context(p: Seen): string[] {
   if (p.nth > 1)
     out.push(`${ord(p.nth)} buy ping on this outcome${p.nthWallet > 1 ? ` (${p.wallets}'s ${ord(p.nthWallet)})` : ""}`);
   if (p.holds) out.push(`${p.wallets} still holds $${Math.round(p.holds.value).toLocaleString()} here, avg ${cents(p.holds.avg)}`);
-  else if (p.holds === null && !p.live?.closed) out.push(`${p.wallets} no longer holds this`);
+  else if (p.holds === null && !p.live?.closed && p.nowS - p.tradeTs > POSITIONS_LAG_S) out.push(`${p.wallets} no longer holds this`);
   const l = p.live;
   if (l && !l.closed && l.end) out.push(l.end > p.nowS ? `Ends in ${until(l.end - p.nowS)}` : "Past its end date, awaiting result");
   if (l && !l.closed && l.liquidity !== null) out.push(`$${Math.round(l.liquidity / 1000).toLocaleString()}k liquidity`);
