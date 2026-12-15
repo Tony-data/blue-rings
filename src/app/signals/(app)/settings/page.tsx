@@ -41,7 +41,9 @@ async function Settings() {
   const failed = user.isAdmin
     ? ((await sql`select count(*)::int as n from sig_orders where status = 'failed'`)[0] as { n: number }).n
     : 0;
-  const auto = user.isAdmin ? { ...(await autoBuy()), spent: await autoSpent(), fills, failed } : null;
+  const sweepRaw = user.isAdmin ? await getSetting("sweep") : null;
+  const sweep = sweepRaw ? (JSON.parse(sweepRaw) as { at: number; error: string | null }) : null;
+  const auto = user.isAdmin ? { ...(await autoBuy()), spent: await autoSpent(), fills, failed, sweep } : null;
   const people = user.isAdmin
     ? ((await sql`select id, name, email, is_admin from sig_users order by id`) as Person[])
     : [];

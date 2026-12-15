@@ -60,10 +60,20 @@ export async function onNewPing(pingId: number, price: number | null): Promise<{
 
 let lastSweep = 0;
 
-/** About once a minute per server instance; every step is safe to run twice. */
+/** About once a minute per server instance; every step is safe to run twice. Settings shows its last run. */
 export async function sweep() {
   if (Date.now() - lastSweep < 60_000) return;
   lastSweep = Date.now();
+  try {
+    await sweepOnce();
+    await setSetting("sweep", JSON.stringify({ at: Date.now() / 1000, error: null }));
+  } catch (err) {
+    await setSetting("sweep", JSON.stringify({ at: Date.now() / 1000, error: String(err).slice(0, 300) }));
+    throw err;
+  }
+}
+
+async function sweepOnce() {
   const sql = await db();
   const cutoff = Date.now() / 1000 - WINDOW_S;
 
