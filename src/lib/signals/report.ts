@@ -68,7 +68,8 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
   const pinged = new Set(pings.map((x) => x.p.tokenId));
   const bought = [...byToken].map(([token, b]) => {
     const pos = positions.find((p) => p.token_id === token);
-    const fee = pos?.entry_fees_usdc && pos.current_size ? (pos.entry_fees_usdc * b.shares) / pos.current_size : 0;
+    const held = pos?.current_size || pos?.total_size; // closed: current_size is 0
+    const fee = pos?.entry_fees_usdc && held ? (pos.entry_fees_usdc * b.shares) / held : 0;
     const pnl = pos ? b.shares * pos.current_price - b.usd - fee : null;
     return `• ${b.outcome} · ${b.title}: $${b.usd.toFixed(2)} → ${pnl === null ? "?" : `${usd(pnl)} (${pct(pnl, b.usd)})`}` +
       (pinged.has(token) ? "" : " · no ping (bought by hand)");

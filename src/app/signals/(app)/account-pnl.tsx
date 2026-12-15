@@ -1,5 +1,5 @@
 /** The trading account's real P&L on the board: all-time, today (Sydney), and an hourly curve ending at the live value. */
-import { lastError, livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
+import { closedBets, lastError, livePoint, openBets, openOrders, pnlHistory } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
 const tone = (x: number) => (x >= 0 ? "text-green" : "text-red");
@@ -12,7 +12,7 @@ const when = (t: number) =>
   new Date(t * 1000).toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export async function AccountPnl() {
-  const [live, { pts, dayStart }, bets, resting] = await Promise.all([livePoint(), pnlHistory(), openBets(), openOrders()]);
+  const [live, { pts, dayStart }, bets, resting, closed] = await Promise.all([livePoint(), pnlHistory(), openBets(), openOrders(), closedBets()]);
   const now = live?.v ?? null;
   const line = live ? [...pts, live] : pts;
   return (
@@ -55,6 +55,7 @@ export async function AccountPnl() {
           </table>
         </div>
       )}
+      <History bets={closed} />
       <h3 className="eyebrow mt-8 text-muted">Open orders{resting.at ? ` · read ${when(resting.at)}` : ""}</h3>
       {resting.queued.map((q, i) => (
         <p key={`q${i}`} className="mt-2 text-sm">Buying now: <b>{q.outcome}</b> · {q.title} <span className="text-muted">(approved {when(q.since)})</span></p>
@@ -71,6 +72,50 @@ export async function AccountPnl() {
         </p>
       ))}
     </section>
+  );
+}
+
+const pct = (pnl: number, cost: number) => (cost ? (pnl / cost) * 100 : pnl >= 0 ? 1 : -1);
+const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" });
+
+/** Closed bets (sold or settled), newest first, with a won/lost tally: the account's betting history. */
+function History({ bets }: { bets: Awaited<ReturnType<typeof closedBets>> }) {
+  if (bets === null) return null; // the open-bets table already says Polymarket can't be read
+  const won = bets.filter((b) => b.pnl > 0).length, total = bets.reduce((s, b) => s + b.pnl, 0);
+  return (
+    <>
+      <h3 className="eyebrow mt-8 text-muted">Closed bets{bets.length ? ` · ${bets.length}` : ""}</h3>
+      {!bets.length ? <p className="mt-2 text-muted">None closed yet.</p> : (
+        <>
+          <p className="mt-2 text-sm text-muted tabular">
+            {won} won, {bets.length - won} lost · <span className={tone(total)}>{money(total)}</span> after fees
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm tabular">
+              <thead className="text-left text-muted">
+                <tr><th className="py-2 pr-3 font-normal">Bet</th><th className="pr-3 text-right font-normal">Closed</th>
+                  <th className="pr-3 text-right font-normal">Shares</th><th className="pr-3 text-right font-normal">Cost</th>
+                  <th className="pr-3 text-right font-normal">Paid out</th><th className="text-right font-normal">P&amp;L</th></tr>
+              </thead>
+              <tbody>
+                {bets.map((b) => (
+                  <tr key={b.token_id} className="border-t border-line">
+                    <td className="py-2 pr-3"><a className="hover:underline" href={b.url} target="_blank" rel="noreferrer">
+                      <b>{b.outcome}</b> · {b.title}</a></td>
+                    <td className="pr-3 text-right">{b.closed ? day(b.closed) : "—"}</td>
+                    <td className="pr-3 text-right">{b.shares.toFixed(1)}</td>
+                    <td className="pr-3 text-right">${b.cost.toFixed(2)}</td>
+                    <td className="pr-3 text-right">${b.paid.toFixed(2)}</td>
+                    <td className="text-right font-medium" style={heat(pct(b.pnl, b.cost))}>
+                      {money(b.pnl)} ({b.pnl >= 0 ? "+" : "−"}{Math.abs(pct(b.pnl, b.cost)).toFixed(1)}%)</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 

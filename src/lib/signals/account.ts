@@ -19,6 +19,7 @@ export type Pos = {
   token_id: string; title: string; outcome: string; current_price: number; current_size: number;
   current_value: number; total_pnl: number; entry_fees_usdc: number | null;
   avg_price: number; status: string; slug: string | null; event_slug: string | null; total_cost_usdc: number | null;
+  realized_pnl: number | null; total_size: number | null; last_event_at: number | null;
 };
 export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
 
@@ -58,7 +59,8 @@ export async function boughtFor(pings: { id: number; tokenId: string | null; tra
       if (!buys.length) continue;
       const usd = buys.reduce((s, t) => s + t.size * t.price, 0), shares = buys.reduce((s, t) => s + t.size, 0);
       const pos = positions.find((x) => x.token_id === p.tokenId);
-      const fee = pos?.entry_fees_usdc && pos.current_size ? (pos.entry_fees_usdc * shares) / pos.current_size : 0;
+      const held = pos?.current_size || pos?.total_size; // closed: current_size is 0
+      const fee = pos?.entry_fees_usdc && held ? (pos.entry_fees_usdc * shares) / held : 0;
       out[p.id] = { usd, pnl: pos ? shares * pos.current_price - usd - fee : null };
     }
     return out;
@@ -67,8 +69,14 @@ export async function boughtFor(pings: { id: number; tokenId: string | null; tra
   }
 }
 
-/** A position's P&L after the fees paid to enter it (Polymarket's total_pnl leaves them out). */
-export const netPnl = (p: Pos) => (p.total_pnl ?? 0) - (p.entry_fees_usdc ?? 0);
+/** A position's P&L after the fees paid to enter it. Open: Polymarket's total_pnl leaves them out. Closed: Polymarket
+ *  folds them into avg_price, so realized_pnl already has them (Millennium 2027: 991.72 paid out - 807.80 bought -
+ *  7.49 fee = +176.43 = realized_pnl). */
+export const netPnl = (p: Pos) =>
+  p.status === "CLOSED" ? (p.realized_pnl ?? p.total_pnl ?? 0) : (p.total_pnl ?? 0) - (p.entry_fees_usdc ?? 0);
+
+const marketUrl = (p: Pos) =>
+  p.event_slug ? `https://polymarket.com/event/${p.event_slug}${p.slug ? `/${p.slug}` : ""}` : "https://polymarket.com/portfolio";
 
 /** Profit so far: every position at today's prices, less entry fees. Null when Polymarket can't be read. */
 export async function livePnl(): Promise<number | null> {
@@ -111,8 +119,27 @@ export async function openBets(): Promise<(Pos & { pnl: number; url: string })[]
     return (await accountPositions())
       .filter((p) => p.status === "OPEN" && p.current_size > 0)
       .sort((a, b) => b.current_value - a.current_value)
-      .map((p) => ({ ...p, pnl: netPnl(p),
-        url: p.event_slug ? `https://polymarket.com/event/${p.event_slug}${p.slug ? `/${p.slug}` : ""}` : "https://polymarket.com/portfolio" }));
+      .map((p) => ({ ...p, pnl: netPnl(p), url: marketUrl(p) }));
+  } catch {
+    return null;
+  }
+}
+
+export type ClosedBet = { token_id: string; title: string; outcome: string; url: string; closed: number | null;
+  shares: number; cost: number; paid: number; pnl: number };
+
+/** The betting history: positions sold or settled, newest first. cost includes entry fees; paid = what came back.
+ *  Null when Polymarket can't be read. */
+export async function closedBets(): Promise<ClosedBet[] | null> {
+  try {
+    return (await accountPositions())
+      .filter((p) => p.status === "CLOSED")
+      .map((p) => {
+        const shares = p.total_size ?? 0, cost = shares * p.avg_price, pnl = netPnl(p);
+        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed: p.last_event_at,
+          shares, cost, paid: cost + pnl, pnl };
+      })
+      .sort((a, b) => (b.closed ?? 0) - (a.closed ?? 0));
   } catch {
     return null;
   }
