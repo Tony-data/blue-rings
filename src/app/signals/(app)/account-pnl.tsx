@@ -33,6 +33,7 @@ export async function AccountPnl() {
       {bets === null ? <p className="mt-2 text-muted">Polymarket can&apos;t be read right now.</p>
         : !bets.length ? <p className="mt-2 text-muted">None open.</p> : (
         <div className="mt-2 overflow-x-auto">
+          <p className="text-sm text-muted tabular">At today&apos;s prices<Average bets={bets.map((b) => ({ pnl: b.pnl, cost: b.total_cost_usdc ?? 0 }))} /></p>
           <table className="w-full min-w-[720px] text-sm tabular">
             <thead className="text-left text-muted">
               <tr><th className="py-2 pr-3 font-normal">Bet</th><th className="pr-3 text-right font-normal">Shares</th>
@@ -88,6 +89,19 @@ const copied = (b: { wallet: string | null; lag: number | null }) => {
   return `Copied ${b.wallet}, ${t} after ${b.wallet.includes(",") ? "they" : b.wallet} bought`;
 };
 const pct = (pnl: number, cost: number) => (cost ? (pnl / cost) * 100 : pnl >= 0 ? 1 : -1);
+const signed = (x: number) => `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)}%`;
+/** "Average bet +18.2% · +9.1% on all $1,234 bet": the plain average of each bet's return, then total P&L over total cost
+ *  (the second weights big bets, so one large bet can't hide behind several small ones). Bets with no cost are left out. */
+function Average({ bets }: { bets: { pnl: number; cost: number }[] }) {
+  const xs = bets.filter((b) => b.cost > 0);
+  if (!xs.length) return null;
+  const avg = xs.reduce((s, b) => s + (b.pnl / b.cost) * 100, 0) / xs.length;
+  const cost = xs.reduce((s, b) => s + b.cost, 0), all = (xs.reduce((s, b) => s + b.pnl, 0) / cost) * 100;
+  return (
+    <> · average bet <span className={tone(avg)}>{signed(avg)}</span> · <span className={tone(all)}>{signed(all)}</span> on
+      all ${cost.toLocaleString("en-AU", { maximumFractionDigits: 0 })} bet</>
+  );
+}
 const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" });
 
 /** Closed bets (sold or settled), newest first, with a won/lost tally: the account's betting history. */
@@ -100,7 +114,7 @@ function History({ bets }: { bets: Awaited<ReturnType<typeof closedBets>> }) {
       {!bets.length ? <p className="mt-2 text-muted">None closed yet.</p> : (
         <>
           <p className="mt-2 text-sm text-muted tabular">
-            {won} won, {bets.length - won} lost · <span className={tone(total)}>{money(total)}</span> after fees
+            {won} won, {bets.length - won} lost · <span className={tone(total)}>{money(total)}</span> after fees<Average bets={bets} />
           </p>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm tabular">
