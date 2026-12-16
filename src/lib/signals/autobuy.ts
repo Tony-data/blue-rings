@@ -51,11 +51,12 @@ export async function autoFills(ids: number[]): Promise<Record<number, number>> 
 export async function autoSpent(): Promise<number> {
   const sql = await db();
   const rows = (await sql`
-    select o.usd, p.price from sig_orders o join sig_pings p on p.id = o.ping_id
+    select o.usd, o.stake, p.price from sig_orders o join sig_pings p on p.id = o.ping_id
     where o.via = 'auto' and o.created > now() - interval '1 day'
-      and (o.status <> 'failed' or o.error ilike '%check Polymarket%')`) as { usd: number | null; price: number | null }[];
-  // usd 0 = filled but "delayed" (amount not known yet): count the stake, like no amount at all
-  return rows.reduce((s, r) => s + (r.usd || stakeFor(r.price)), 0);
+      and (o.status <> 'failed' or o.error ilike '%check Polymarket%')`) as { usd: number | null; stake: number | null; price: number | null }[];
+  // usd 0 = filled but "delayed" (amount not known yet): count the stake, like no amount at all. Orders from before
+  // the stake column were all verified wallets'.
+  return rows.reduce((s, r) => s + (r.usd || r.stake || stakeFor(r.price, "imnice")), 0);
 }
 
 /** Is a computer with the Polymarket key checking in? (It buys queued orders within ~10 seconds.) */
@@ -79,19 +80,29 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips ${wallets}` };
   if (price !== null && price >= AUTO_MAX_PRICE)
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
-  const stake = stakeFor(price);
+  const stake = stakeFor(price, wallets);
+  // One auto-buy per outcome: when several wallets buy the same thing, the first one's ping is bought and the rest
+  // are not, so agreement can't pile up one big position (Ando and Tony, 16 Dec 2026). Approve still buys by hand.
+  const sql0 = await db();
+  const [have] = (await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
+    where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
+      and p2.token_id = (select token_id from sig_pings where id = ${pingId}) limit 1`) as { wallets: string | null }[];
+  if (have) return { why: null, queued: null, capped: false, manual: `Auto-buy already bought this outcome (${have.wallets ?? "another ping"})` };
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
   // Check the cap again and queue in one locked transaction: pings arriving together (Dec 2026 simulation: three at
   // once) each read "spent so far" before any had queued, and all three bought past a $100 cap.
   const sql = await db();
   const [, rows] = (await sql.transaction([
     sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
-    sql`insert into sig_orders (ping_id, status, via)
-        select ${pingId}, 'queued', 'auto'
-        where (select coalesce(sum(coalesce(nullif(o.usd, 0), case when p.price between 0.1 and 0.5 then 75 else 37.5 end)), 0)
+    sql`insert into sig_orders (ping_id, status, via, stake)
+        select ${pingId}, 'queued', 'auto', ${stake}
+        where (select coalesce(sum(coalesce(nullif(o.usd, 0), o.stake, case when p.price between 0.1 and 0.5 then 75 else 37.5 end)), 0)
                from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same sum as autoSpent(), stakeFor() in SQL
                where o.via = 'auto' and o.created > now() - interval '1 day'
                  and (o.status <> 'failed' or o.error ilike '%check Polymarket%')) + ${stake} <= ${a.cap}
+          and not exists (select 1 from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same outcome, raced
+                          where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%')
+                            and p.token_id = (select token_id from sig_pings where id = ${pingId}))
         on conflict do nothing returning ping_id`,
     // the owners' decision: the ping leaves Waiting (no Approve to buy it a second time by hand), done so the helper
     // doesn't open it either (round table #49)
@@ -102,6 +113,9 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   ])) as [unknown, { ping_id: number }[], unknown];
   if (rows.length) return { why: null, queued: stake, capped: false };
   const taken = (await sql`select 1 from sig_orders where ping_id = ${pingId}`).length > 0;
+  if (!taken && (await sql`select 1 from sig_orders o join sig_pings p on p.id = o.ping_id where o.via = 'auto'
+      and p.token_id = (select token_id from sig_pings where id = ${pingId})`).length)
+    return { why: null, queued: null, capped: false, manual: "Auto-buy already bought this outcome" };
   return { why: null, queued: null, capped: !taken }; // not queued: someone already approved it, or the cap filled up
 }
 

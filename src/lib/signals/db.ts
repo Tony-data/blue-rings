@@ -112,6 +112,7 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`alter table sig_orders add column if not exists sent timestamptz`, // when the buyer claimed it: Settings → speed
     // best ask when the buyer placed it: a shadow test of "skip if the ask fell 0.5¢ under the ping" (FINDINGS #80)
     sql`alter table sig_orders add column if not exists ask_at_buy double precision`,
+    sql`alter table sig_orders add column if not exists stake double precision`, // dollars to spend: prices.stakeFor()
     sql`alter table sig_pings add column if not exists last_fill double precision`, // the wallet's newest fill price
     sql`create table if not exists sig_decisions (
       ping_id int not null references sig_pings(id) on delete cascade,

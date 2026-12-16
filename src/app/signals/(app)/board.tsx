@@ -270,7 +270,7 @@ function Row({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
           <form action={decideAction.bind(null, p.id, "approved")}>
             {/* opens the order, pre-filled by the extension, in the same click (a later window.open would be blocked) */}
             <button className="rounded-full bg-blue px-5 py-2 text-sm font-medium text-white hover:bg-blue-deep"
-              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live, p.price), "_blank", "noopener")}>Approve</button>
+              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live, p.price, p.wallets), "_blank", "noopener")}>Approve</button>
           </form>
           <form action={decideAction.bind(null, p.id, "skipped")}>
             <button className="rounded-full border border-line px-5 py-2 text-sm hover:border-ink">Skip</button>
