@@ -1,7 +1,7 @@
 /** Pings (wallet trades and fast moves) and each person's own decision on them. */
 import { db } from "./db";
 import { positions } from "./positions";
-import { assess, livePrices, notNow, type Delayed } from "./prices";
+import { assess, livePrices, notNow, stakeFor, type Delayed } from "./prices";
 
 export type Reason = [sign: "+" | "-" | "", text: string];
 export type Status = "approved" | "skipped";
@@ -109,8 +109,10 @@ export async function decide(pingId: number, userId: number, status: Status, via
   if (rows.length === 1 && status === "approved" && via === "telegram") {
     // Telegram Approve = auto-buy: one buy per ping, whoever approves first; only approvable pings (buys, not held)
     // only an owner's approval spends the shared account's money (security review, Dec 2026)
-    await sql`insert into sig_orders (ping_id, status)
-              select id, 'queued' from sig_pings where id = ${pingId} and kind = 'trade' and side = 'BUY' and hold is null
+    const p = await pingById(pingId);
+    await sql`insert into sig_orders (ping_id, status, stake)
+              select id, 'queued', ${stakeFor(p?.price ?? null, p?.wallets ?? null)} from sig_pings
+              where id = ${pingId} and kind = 'trade' and side = 'BUY' and hold is null
                 and exists (select 1 from sig_users where id = ${userId} and is_admin)
               on conflict do nothing`;
   }

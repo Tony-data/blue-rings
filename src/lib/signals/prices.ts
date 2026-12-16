@@ -69,18 +69,28 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
   }
 }
 
-/** Dollars per approved ping: more where the backtest made most of its money (10-50¢), less elsewhere; the watcher's
- *  alerts/autobuy.py stake() must match. Round 4 (Dec 2026): +36% / +41% profit vs a flat stake, deeper drawdowns. */
-export const stakeFor = (price: number | null) => (price !== null && price >= 0.1 && price <= 0.5 ? 75 : 37.5);
+/** The hand-checked wallets. Any other wallet is a trial wallet, chosen by the backtest's rules alone: a flat
+ *  TRIAL_STAKE a ping (Ando and Tony, 16 Dec 2026). */
+export const VERIFIED = ["imnice", "mrworldwide", "aenews2", "seal7", "dromedaryy", "car", "eightpenguins"];
+export const TRIAL_STAKE = 25;
+
+/** Dollars per approved ping. Verified wallets: more where the backtest made most of its money (10-50¢), less
+ *  elsewhere (round 4, Dec 2026: +36% / +41% profit vs flat, deeper drawdowns). Stored on the order as sig_orders.stake,
+ *  which the buyer (alerts/autobuy.py) spends; its own stake() is only the fallback for an order without one. */
+export function stakeFor(price: number | null, wallets: string | null) {
+  const verified = (wallets ?? "").toLowerCase().split(",").some((w) => VERIFIED.includes(w.trim()));
+  if (!verified) return TRIAL_STAKE;
+  return price !== null && price >= 0.1 && price <= 0.5 ? 75 : 37.5;
+}
 
 /**
  * The link the website's Approve opens: that market's own page with the outcome and amount in the #bluerings fragment,
  * which the Blue Rings Chrome extension (extension/ in Polymarket-Tools) reads to select the outcome and type the
  * amount; you click Buy. Without the market's slug the event page can't say which market, so no pre-fill.
  */
-export function orderUrl(url: string, outcome: string | null, live: Live | undefined, price: number | null) {
+export function orderUrl(url: string, outcome: string | null, live: Live | undefined, price: number | null, wallets: string | null) {
   if (!live?.slug || !outcome || !/^https:\/\/polymarket\.com\/event\/[^/?#]+$/.test(url)) return url;
-  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${stakeFor(price)}`;
+  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${stakeFor(price, wallets)}`;
 }
 
 /** Is a ping still worth acting on, and if not, why. Also what $1,000 bought at the ping (+1¢ cost) is worth now. */

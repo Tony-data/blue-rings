@@ -68,7 +68,8 @@ export async function POST(request: Request) {
       // only a watcher with the Polymarket key buys; say so plainly when none is live (orders expire after 15 min)
       const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
       const buyer = Object.values(watchers).some((w) => w.autobuy && Date.now() / 1000 - w.at < 120);
-      const stake = stakeFor((await pingById(Number(m[2])))?.price ?? null);
+      const pg = await pingById(Number(m[2]));
+      const stake = stakeFor(pg?.price ?? null, pg?.wallets ?? null);
       const approved = !user.is_admin ? "Approved for you (only owners' approvals buy)"
         : prior
         ? `Approved: ${prior.via === "auto" ? "auto-buy" : "an earlier approval"} ${

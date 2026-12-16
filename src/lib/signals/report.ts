@@ -29,7 +29,7 @@ async function bets(pings: Ping[], nowS: number): Promise<Bet[]> {
   const [{ prices }, delayed] = await Promise.all([livePrices(pings.map((p) => p.tokenId!)), delayedPrices(pings, nowS)]);
   return pings.flatMap((p): Bet[] => {
     const l = prices[p.tokenId!], px = delayed[p.id]?.[5];
-    const stake = stakeFor(p.price);
+    const stake = stakeFor(p.price, p.wallets);
     return l && px !== undefined ? [{ p, pnl: (stake / COPY_USD) * copyPnl(px, l.price, l.fee), stake }] : [];
   });
 }
