@@ -1,135 +1,125 @@
 {
- "built": "2026-12-14",
- "period": "2026-10-14 to 2026-12-13",
+ "built": "2026-12-16",
+ "period": "Jun 2026 to Dec 2026",
  "min_n": 10,
- "method": "first ping per wallet per market, bought 1 min after the ping +1c, held to payout; resolved only",
+ "method": "first ping per wallet per outcome under today's rules, bought at the wallet's price +2c, after fees, held to payout; open bets at today's price",
  "cells": {
   "aenews2|10-50c": {
-   "n": 17,
-   "avg": -0.1164,
-   "win": 0.353
+   "n": 60,
+   "avg": 0.0448,
+   "win": 0.383
   },
   "aenews2|50-85c": {
-   "n": 25,
-   "avg": 0.2627,
-   "win": 0.92
+   "n": 52,
+   "avg": 0.0322,
+   "win": 0.731
   },
   "aenews2|85-93c": {
-   "n": 6,
-   "avg": -0.4624,
-   "win": 0.5
+   "n": 17,
+   "avg": -0.045,
+   "win": 0.882
   },
   "aenews2|93c+": {
-   "n": 9,
-   "avg": 0.027,
+   "n": 25,
+   "avg": 0.0197,
    "win": 1.0
   },
   "dromedaryy|10-50c": {
-   "n": 40,
-   "avg": 0.1365,
-   "win": 0.325
+   "n": 36,
+   "avg": 0.6323,
+   "win": 0.417
   },
   "dromedaryy|50-85c": {
-   "n": 19,
-   "avg": 0.0146,
-   "win": 0.684
-  },
-  "dromedaryy|85-93c": {
-   "n": 1,
-   "avg": 0.1001,
-   "win": 1.0
-  },
-  "dromedaryy|93c+": {
-   "n": 1,
-   "avg": 0.0101,
-   "win": 1.0
+   "n": 18,
+   "avg": -0.15,
+   "win": 0.611
   },
   "imnice|10-50c": {
-   "n": 6,
-   "avg": 0.7272,
-   "win": 0.667
+   "n": 18,
+   "avg": 0.6225,
+   "win": 0.389
   },
   "imnice|50-85c": {
-   "n": 5,
-   "avg": 0.0748,
-   "win": 0.8
+   "n": 9,
+   "avg": -0.1873,
+   "win": 0.556
   },
   "imnice|85-93c": {
-   "n": 6,
-   "avg": 0.1004,
-   "win": 1.0
+   "n": 4,
+   "avg": -0.3587,
+   "win": 0.25
   },
   "imnice|93c+": {
-   "n": 3,
-   "avg": 0.0237,
-   "win": 1.0
+   "n": 5,
+   "avg": -0.0501,
+   "win": 0.6
   },
   "mrworldwide|10-50c": {
-   "n": 28,
-   "avg": 0.6666,
-   "win": 0.571
+   "n": 66,
+   "avg": 0.6705,
+   "win": 0.53
   },
   "mrworldwide|50-85c": {
-   "n": 42,
-   "avg": 0.202,
-   "win": 0.881
+   "n": 116,
+   "avg": 0.0914,
+   "win": 0.802
   },
   "mrworldwide|85-93c": {
-   "n": 30,
-   "avg": 0.0662,
-   "win": 0.967
+   "n": 70,
+   "avg": -0.0042,
+   "win": 0.914
   },
   "mrworldwide|93c+": {
-   "n": 22,
-   "avg": 0.0241,
-   "win": 1.0
+   "n": 54,
+   "avg": -0.0124,
+   "win": 0.963
   },
   "seal7|10-50c": {
-   "n": 33,
-   "avg": 0.5657,
-   "win": 0.485
+   "n": 76,
+   "avg": 0.2078,
+   "win": 0.382
   },
   "seal7|50-85c": {
-   "n": 33,
-   "avg": -0.0174,
-   "win": 0.697
+   "n": 56,
+   "avg": 0.114,
+   "win": 0.786
   },
   "seal7|85-93c": {
-   "n": 4,
-   "avg": 0.1099,
-   "win": 1.0
+   "n": 11,
+   "avg": 0.063,
+   "win": 0.909
   },
   "seal7|93c+": {
-   "n": 2,
-   "avg": 0.0179,
+   "n": 3,
+   "avg": 0.0265,
    "win": 1.0
   }
  },
  "wallets": {
   "aenews2": {
-   "n": 57,
-   "avg": 0.0361,
-   "win": 0.719
+   "n": 154,
+   "avg": 0.0266,
+   "win": 0.656
   },
   "dromedaryy": {
-   "n": 61,
-   "avg": 0.0959,
-   "win": 0.459
+   "n": 54,
+   "avg": 0.3715,
+   "win": 0.481
   },
   "imnice": {
-   "n": 20,
-   "avg": 0.2705,
-   "win": 0.85
+   "n": 36,
+   "avg": 0.2176,
+   "win": 0.444
   },
   "mrworldwide": {
-   "n": 122,
-   "avg": 0.2432,
-   "win": 0.852
+   "n": 306,
+   "avg": 0.1761,
+   "win": 0.797
   },
   "seal7": {
-   "n": 72,
-   "avg": 0.2579,
-   "win": 0.625
+   "n": 146,
+   "avg": 0.1572,
+   "win": 0.589
   }
  }
 }
