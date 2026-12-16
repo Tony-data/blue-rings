@@ -70,6 +70,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Why the rules changed",
     note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
     rows: [
+      ["16 Dec · Auto-buy skips pings at 90¢+: on 280 wallets we don't follow they lost money (−3.7% Oct–Dec vs +8.3% for other pings); on our five about $0 over 6 months, and they took ~19% of the cash and cap. Still pinged, Approve still buys. Pre-registered: prereg/RULES.md.", "autobuy.ts · AUTO_MAX_PRICE"],
       ["16 Dec · Auto-buy's daily cap defaults to $1,000 (was $300): the busiest backtested day in 6 months spent $938, and $300 would have cut recent profit from +$4,939 to +$759. Car and eightpenguins are never auto-bought (still pinged, Approve still buys): never backtested, rejected by the wallet search, and −$5.2k / −$4.0k over the last 60 days at $1k a bet.", "autobuy.ts · DEFAULT, NO_AUTO_BUY"],
       ["14 Dec · A wallet's first look (after a restart, or when it's added) is catch-up: stored, never buzzed. Fixes a burst of hours-old pings when the backup PC connected.", "watch.py · check_once"],
       ["14 Dec · Backup watcher on Ando's PC; the website keeps one copy of each ping and holds repeat adds itself, so a watcher that was off can't make one approvable.", "ingest/route.ts"],

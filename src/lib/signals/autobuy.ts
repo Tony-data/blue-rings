@@ -20,6 +20,9 @@ const DEFAULT: AutoBuy = { on: false, cap: 1000 };
  * by the wallet search, and losing under today's checks over the last 60 days (Car −$5.2k, eightpenguins −$4.0k at
  * $1k a bet). Ando, 16 Dec 2026. Matched on the ping's wallet label, any case. */
 export const NO_AUTO_BUY = ["car", "eightpenguins"];
+/** Auto-buy skips pings at or above this price (16 Dec 2026, prereg/RULES.md rule a: 90c+ first buys lost money on 280
+ *  wallets we don't follow, -3.7% Oct-Dec vs +8.3%). They still ping and Approve still buys them. */
+export const AUTO_MAX_PRICE = 0.9;
 const WINDOW_S = 15 * 60; // same as MAX_AGE_S in prices.ts: a ping older than this is nothing to act on
 const DOWN_S = 5 * 60;
 
@@ -67,12 +70,15 @@ export async function buyerLive(withinS = 120): Promise<boolean> {
  * `capped`: it passed but the daily cap is used up, so it waits for a tap.
  */
 export async function onNewPing(pingId: number, price: number | null, wallets: string | null = null):
-    Promise<{ why: string | null; queued: number | null; capped: boolean; manual?: boolean }> {
+    Promise<{ why: string | null; queued: number | null; capped: boolean; manual?: string }> {
   const why = await whyNotNow(pingId, { fresh: true });
   if (why) return { why, queued: null, capped: false };
   const a = await autoBuy();
   if (!a.on) return { why: null, queued: null, capped: false };
-  if (wallets && NO_AUTO_BUY.includes(wallets.trim().toLowerCase())) return { why: null, queued: null, capped: false, manual: true };
+  if (wallets && NO_AUTO_BUY.includes(wallets.trim().toLowerCase()))
+    return { why: null, queued: null, capped: false, manual: `Auto-buy skips ${wallets}` };
+  if (price !== null && price >= AUTO_MAX_PRICE)
+    return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
   const stake = stakeFor(price);
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
   // Check the cap again and queue in one locked transaction: pings arriving together (Dec 2026 simulation: three at
