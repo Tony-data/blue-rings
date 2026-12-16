@@ -1,6 +1,6 @@
 /**
  * The paper portfolio: every ping we'd have been allowed to approve under today's rules (a wallet's first buy per
- * outcome, over 10¢), as $1,000 bought at the real price 5 or 15 minutes after the ping +1¢ cost, held to the end.
+ * outcome, over 10¢, not held: no crypto/sports, nothing ending 30+ days out, no thin or sold-out pings), as $1,000 bought at the real price 5 or 15 minutes after the ping +1¢ cost, held to the end.
  * Never at the ping price: nobody buys that fast.
  * Same method as the research holdout (D:\pmt-research\backtest\SWEEP.md), but forward-only: real pings, no hindsight.
  */
@@ -28,7 +28,8 @@ export function paperPings(pings: Ping[]): Ping[] {
     const k = `${p.wallets}|${p.tokenId}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    if (p.price > LONGSHOT) out.push(p);
+    // held pings can't be approved, so they aren't taken (Dec 2026 audit: they were, though the page said not)
+    if (p.price > LONGSHOT && !p.hold) out.push(p);
   }
   return out;
 }
@@ -91,10 +92,12 @@ export function quantile(xs: number[], q: number) {
 
 // a self-check of the paper rules and the drawdown maths: run with `npx tsx src/lib/signals/results.ts`
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("results.ts")) {
-  const mk = (id: number, w: string, tok: string, price: number, ts: number) =>
-    ({ id, kind: "trade", side: "BUY", wallets: w, tokenId: tok, price, tradeTs: ts }) as Ping;
+  const mk = (id: number, w: string, tok: string, price: number, ts: number, hold: string | null = null) =>
+    ({ id, kind: "trade", side: "BUY", wallets: w, tokenId: tok, price, tradeTs: ts, hold }) as Ping;
   const taken = paperPings([mk(1, "a", "x", 0.3, 1), mk(2, "a", "x", 0.4, 2), mk(3, "b", "x", 0.3, 3), mk(4, "a", "y", 0.05, 4)]);
   console.assert(taken.map((p) => p.id).join() === "1,3", "first per wallet+outcome, no longshots");
+  const held = paperPings([mk(5, "c", "z", 0.3, 5, "Crypto"), mk(6, "c", "z", 0.3, 6)]);
+  console.assert(held.length === 0, "a held first ping isn't taken, and a later add isn't a first buy");
   const L = (price: number, closed: boolean, closedAt: number | null): Live => ({ price, closed, closedAt, end: null, liquidity: null, fee: 0, slug: null });
   const pos = positions([mk(1, "a", "x", 0.4, 1), mk(2, "a", "y", 0.4, 2), mk(3, "a", "z", 0.4, 3)],
     { x: L(1, true, 10), y: L(0, true, 20), z: L(1, false, null) }, (p) => (p.id === 3 ? undefined : 0.49));

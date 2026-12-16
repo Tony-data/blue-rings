@@ -71,7 +71,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/signals/res
         <p className="mt-2 text-xs text-muted">
           Settled bets count on the day their market closed; the last point adds open bets at today&apos;s price.
           {uncounted > 0 && ` ${uncounted} pings aren't counted yet (under ${at + 5} minutes old, or no price ${at} minutes after).`} Held
-          pings (repeat adds, 10¢ or less, crypto/sports, ending 30+ days out) aren&apos;t taken.
+          pings (repeat adds, 10¢ or less, crypto/sports, ending 30+ days out, too thin) aren&apos;t taken. Pings auto-buy
+          skips (Car, eightpenguins, 90¢+) are counted, since Approve still buys them: see By wallet and By price.
         </p>
       </Section>
 
