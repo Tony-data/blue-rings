@@ -211,7 +211,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
 
           <Block index="05 / Owner" title="Auto-buy">
             <p>
-              Telegram Approve always buys: $75 at 10–50¢ and $37.50 otherwise for the hand-checked wallets, $25 for trial
+              Telegram Approve always buys: $75 for the hand-checked wallets, $25 for trial
               wallets (everyone else). With this on, a ping that passes every Waiting check is bought the moment it arrives,
               without a tap; its Telegram message says “🤖 Auto-buying”. At most two hand-checked wallets are auto-bought on one
               outcome; a trial wallet only if nothing holds it yet. The cap counts auto-buys over the last 24 hours; past it, pings wait for Approve.

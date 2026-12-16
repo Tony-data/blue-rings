@@ -98,7 +98,7 @@ async function createTables(sql: ReturnType<typeof client>) {
         where dedupe is null and id in (select min(id) from sig_pings group by kind, token_id, side, trade_ts, wallets);
       end if; end $$`,
     sql`create unique index if not exists sig_pings_dedupe on sig_pings (dedupe)`,
-    // auto-buy: one buy per approved ping ($75 at 10-50¢, $37.50 else) (queued -> sending -> filled / failed), see api/signals/orders
+    // auto-buy: one buy per approved ping (stake from prices.ts stakeFor) (queued -> sending -> filled / failed), see api/signals/orders
     sql`create table if not exists sig_orders (
       ping_id int primary key references sig_pings(id) on delete cascade,
       status text not null check (status in ('queued', 'sending', 'filled', 'failed')),

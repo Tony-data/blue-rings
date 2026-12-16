@@ -91,7 +91,7 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
     bought.length ? `Bought (${bought.length}):\n${bought.join("\n")}` : `Bought: nothing.`,
     ``,
     `Pings you could approve: ${today.length} · bought ${today.length - notBought.length}`,
-    line(`Not bought, at auto-buy's stake ($75 at 10–50¢, $37.50 else; price 5 min after, +1¢, fee)`, missed),
+    line(`Not bought, at auto-buy's stake ($75 hand-checked, $25 trial; price 5 min after, +1¢, fee)`, missed),
     ...(best.length ? [`Biggest misses: ${best.map((b) => `${b.p.title ?? b.p.headline} ${usd(b.pnl)}`).join("; ")}`] : []),
     ...(tooNew > 0 ? [`${tooNew} ping${tooNew > 1 ? "s" : ""} too new to count yet.`] : []),
     ...(approvedNotBought.length
