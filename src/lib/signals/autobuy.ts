@@ -9,7 +9,10 @@ import type { Watchers } from "@/app/api/signals/heartbeat/route";
 import { db, getSetting, setSetting } from "./db";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { stakeFor } from "./prices";
+import { TRIAL_STAKE, isVerified, stakeFor } from "./prices";
+
+/** Most auto-buys one outcome gets from verified wallets: at most 2 x $75 on one bet. */
+export const MAX_PER_OUTCOME = 2;
 
 export type AutoBuy = { on: boolean; cap: number }; // cap: dollars per rolling 24 hours, auto-buys only
 // $1,000: in 6 months of backtested auto-buys the busiest day spent $938 (51 days passed $300, which cut recent profit
@@ -81,13 +84,18 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   if (price !== null && price >= AUTO_MAX_PRICE)
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
   const stake = stakeFor(price, wallets);
-  // One auto-buy per outcome: when several wallets buy the same thing, the first one's ping is bought and the rest
-  // are not, so agreement can't pile up one big position (Ando and Tony, 16 Dec 2026). Approve still buys by hand.
+  // Auto-buys per outcome. A verified wallet's ping is bought unless two verified buys already hold that outcome:
+  // a second of our wallets agreeing earned +18c / +34c per $1 in Jun-Oct / Oct-Dec backtests, so it is no longer
+  // dropped (16 Dec 2026). A trial wallet's ping is bought only if nothing holds the outcome yet, and never blocks a
+  // verified buy (trial pings that bought first cost the five ~$1k in the wallet test). Approve still buys by hand.
+  const verified = isVerified(wallets), room = verified ? MAX_PER_OUTCOME : 1;
   const sql0 = await db();
-  const [have] = (await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
+  const held = (await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
     where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
-      and p2.token_id = (select token_id from sig_pings where id = ${pingId}) limit 1`) as { wallets: string | null }[];
-  if (have) return { why: null, queued: null, capped: false, manual: `Auto-buy already bought this outcome (${have.wallets ?? "another ping"})` };
+      and p2.token_id = (select token_id from sig_pings where id = ${pingId})
+      and (not ${verified}::boolean or coalesce(o.stake, 0) <> ${TRIAL_STAKE})`) as { wallets: string | null }[];
+  if (held.length >= room)
+    return { why: null, queued: null, capped: false, manual: `Auto-buy already bought this outcome (${held.map((h) => h.wallets ?? "another ping").join(", ")})` };
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
   // Check the cap again and queue in one locked transaction: pings arriving together (Dec 2026 simulation: three at
   // once) each read "spent so far" before any had queued, and all three bought past a $100 cap.
@@ -100,9 +108,10 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
                from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same sum as autoSpent(), stakeFor() in SQL
                where o.via = 'auto' and o.created > now() - interval '1 day'
                  and (o.status <> 'failed' or o.error ilike '%check Polymarket%')) + ${stake} <= ${a.cap}
-          and not exists (select 1 from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same outcome, raced
-                          where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%')
-                            and p.token_id = (select token_id from sig_pings where id = ${pingId}))
+          and (select count(*) from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same outcome, raced
+               where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%')
+                 and p.token_id = (select token_id from sig_pings where id = ${pingId})
+                 and (not ${verified}::boolean or coalesce(o.stake, 0) <> ${TRIAL_STAKE})) < ${room}
         on conflict do nothing returning ping_id`,
     // the owners' decision: the ping leaves Waiting (no Approve to buy it a second time by hand), done so the helper
     // doesn't open it either (round table #49)
@@ -114,7 +123,8 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   if (rows.length) return { why: null, queued: stake, capped: false };
   const taken = (await sql`select 1 from sig_orders where ping_id = ${pingId}`).length > 0;
   if (!taken && (await sql`select 1 from sig_orders o join sig_pings p on p.id = o.ping_id where o.via = 'auto'
-      and p.token_id = (select token_id from sig_pings where id = ${pingId})`).length)
+      and p.token_id = (select token_id from sig_pings where id = ${pingId})
+      and (not ${verified}::boolean or coalesce(o.stake, 0) <> ${TRIAL_STAKE})`).length >= room)
     return { why: null, queued: null, capped: false, manual: "Auto-buy already bought this outcome" };
   return { why: null, queued: null, capped: !taken }; // not queued: someone already approved it, or the cap filled up
 }
