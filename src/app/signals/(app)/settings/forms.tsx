@@ -211,9 +211,10 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
 
           <Block index="05 / Owner" title="Auto-buy">
             <p>
-              Telegram Approve always buys ($75 at 10–50¢, $37.50 otherwise). With this on, a ping that passes every
-              Waiting check is bought the moment it arrives, without a tap; its Telegram message says
-              “🤖 Auto-buying”. The cap counts auto-buys over the last 24 hours; past it, pings wait for Approve.
+              Telegram Approve always buys: $75 at 10–50¢ and $37.50 otherwise for the hand-checked wallets, $25 for trial
+              wallets (everyone else). With this on, a ping that passes every Waiting check is bought the moment it arrives,
+              without a tap; its Telegram message says “🤖 Auto-buying”. One auto-buy per outcome: another wallet buying it
+              later isn&apos;t auto-bought. The cap counts auto-buys over the last 24 hours; past it, pings wait for Approve.
             </p>
             <form action={saveAb} className="mt-4 flex flex-wrap items-end gap-4">
               <label className="flex items-center gap-2">
