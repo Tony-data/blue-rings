@@ -73,16 +73,17 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
  *  TRIAL_STAKE a ping (Ando and Tony, 16 Dec 2026). */
 export const VERIFIED = ["imnice", "mrworldwide", "aenews2", "seal7", "dromedaryy", "car", "eightpenguins"];
 export const TRIAL_STAKE = 25;
+export const VERIFIED_STAKE = 75;
 
-/** Dollars per approved ping. Verified wallets: more where the backtest made most of its money (10-50¢), less
- *  elsewhere (round 4, Dec 2026: +36% / +41% profit vs flat, deeper drawdowns). Stored on the order as sig_orders.stake,
+/** Dollars per approved ping. Verified wallets: a flat $75 (Ando, 16 Dec 2026; was $37.50 outside 10-50¢, whose pings
+ *  still made +3.8¢ / +11.8¢ per $1 in the Jun-Oct / Oct-Dec backtests). Stored on the order as sig_orders.stake,
  *  which the buyer (alerts/autobuy.py) spends; its own stake() is only the fallback for an order without one. */
 export const isVerified = (wallets: string | null) =>
   (wallets ?? "").toLowerCase().split(",").some((w) => VERIFIED.includes(w.trim()));
 
 export function stakeFor(price: number | null, wallets: string | null) {
   if (!isVerified(wallets)) return TRIAL_STAKE;
-  return price !== null && price >= 0.1 && price <= 0.5 ? 75 : 37.5;
+  return VERIFIED_STAKE;
 }
 
 /**

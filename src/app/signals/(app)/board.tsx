@@ -186,7 +186,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       <Section id="queue" index="02" eyebrow="Approved by you" title="Your queue">
         <div className="bg-blue p-6 text-white sm:p-8">
           {queue.length === 0 ? (
-            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and amount; you click Buy. Approve on Telegram to auto-buy: $75 at 10–50¢, $37.50 at other prices.</p>
+            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and amount; you click Buy. Approve on Telegram to auto-buy: $75 for hand-checked wallets, $25 for trial wallets.</p>
           ) : (
             queue.map((p) => (
               <div key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-white/20 py-3 last:border-0">
