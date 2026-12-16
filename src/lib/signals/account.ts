@@ -1,16 +1,14 @@
 /** Server only: the shared trading account's real P&L from Polymarket, live, plus hourly snapshots for the curve. */
 import { cache } from "react";
 import { db, getSetting } from "./db";
+import { getJson } from "./pmfetch";
+export { staleAt } from "./pmfetch";
 
 export const ACCOUNT = "0x1bbb8ac23b6a3c668a680ff0de8f4ad80157f958"; // the trading account (a public address)
 const API = "https://data-api.polymarket.com/v2";
 
-async function get(path: string) {
-  // fresh every time: no Vercel cache writes (the board refreshes every 10 s)
-  const res = await fetch(`${API}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
-  if (!res.ok) throw new Error(`${path.split("?")[0]} answered HTTP ${res.status}`);
-  return res.json();
-}
+// shared 20 s cache with a last-good fallback (pmfetch): open boards were tripping Polymarket's rate limit (HTTP 429)
+const get = (path: string) => getJson(`${API}/${path}`) as Promise<{ data?: never[] }>;
 
 /** Why the last read of the account failed, for the board's "can't be read" line (null: it worked). */
 export let lastError: string | null = null;
