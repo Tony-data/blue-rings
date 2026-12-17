@@ -111,8 +111,11 @@ export async function pnlHistory(): Promise<{ pts: { t: number; v: number }[]; d
   return { pts: pts as { t: number; v: number }[], dayStart: (base[0]?.pnl as number | undefined) ?? 0 };
 }
 
-/** The wallet(s) each position copied: the latest buy ping on its outcome at or before our first buy (null: bought
- *  without a ping), and lag = seconds from that wallet's buy to our first buy. */
+/** The wallet(s) each position copied: the newest approvable buy ping on its outcome before our first buy (else the
+ *  newest of any), and lag = seconds from that wallet's buy to our first buy. first_entry_at is our first fill's block
+ *  time (it matched our trades to the second, 18 Dec 2026), and we can't buy before the ping, so a ping stamped at or
+ *  after it is the wallet buying again, not what we copied: imnice's $985 buy 11 s before ours showed as "0 s" because
+ *  its next fills, in our block and 13 s later, were matched instead. No ping before it: wallet only, no time. */
 // ponytail: every buy ping of the held tokens, newest first; fine while the account holds dozens, not thousands
 // wprice: the wallet's average price over the ping's fills; wlast: its last fill (pings since 16 Dec 2026), the price
 // left on the book after a wallet that buys in one big order
@@ -121,12 +124,14 @@ async function followed(ps: Pos[]): Promise<Record<string, Copied>> {
   const out: Record<string, Copied> = {};
   if (!ps.length) return out;
   const sql = await db();
-  const rows = (await sql`select token_id, wallets, trade_ts, price, last_fill from sig_pings
-    where side = 'BUY' and token_id = any(${ps.map((p) => p.token_id)}) order by trade_ts desc`) as { token_id: string; wallets: string | null; trade_ts: number; price: number | null; last_fill: number | null }[];
+  const rows = (await sql`select token_id, wallets, trade_ts, price, last_fill, hold from sig_pings
+    where side = 'BUY' and token_id = any(${ps.map((p) => p.token_id)}) order by trade_ts desc`) as { token_id: string; wallets: string | null; trade_ts: number; price: number | null; last_fill: number | null; hold: string | null }[];
   for (const p of ps) {
-    // a minute's slack: the buy can be stamped a little before the ping reached the site
-    const r = rows.find((x) => x.token_id === p.token_id && (!p.first_entry_at || Number(x.trade_ts) <= p.first_entry_at + 60));
-    out[p.token_id] = { wallet: r?.wallets ?? null, lag: r && p.first_entry_at ? Math.max(0, p.first_entry_at - Number(r.trade_ts)) : null,
+    const mine = rows.filter((x) => x.token_id === p.token_id);
+    const entry = p.first_entry_at;
+    const before = entry ? mine.filter((x) => Number(x.trade_ts) < entry) : mine;
+    const r = before.find((x) => !x.hold) ?? before[0] ?? (entry ? mine.find((x) => Number(x.trade_ts) <= entry + 60) : undefined);
+    out[p.token_id] = { wallet: r?.wallets ?? null, lag: r && entry && Number(r.trade_ts) < entry ? entry - Number(r.trade_ts) : null,
       wprice: r?.price == null ? null : Number(r.price), wlast: r?.last_fill == null ? null : Number(r.last_fill) };
   }
   return out;
