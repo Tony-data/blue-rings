@@ -181,6 +181,7 @@ async function sweepOnce() {
 
   // 3. The buying computer went quiet, or came back. Only once a watcher has ever said it buys.
   const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
+  await watchChecks(watchers);
   const buyers = Object.values(watchers).filter((w) => w.autobuy);
   if (!buyers.length) return;
   const down = !buyers.some((w) => Date.now() / 1000 - w.at < DOWN_S);
@@ -195,4 +196,35 @@ async function sweepOnce() {
   await telegramAll(down
     ? `🔴 Auto-buy is down: ${last.host ?? "the buying computer"} hasn't checked in since ${when}. Approvals and auto-buys won't go through until it's back.`
     : `🟢 Auto-buy is back: ${last.host ?? "the buying computer"} is checking in again.`);
+}
+
+/** Seconds without a finished wallet check, on every watcher still heartbeating, before saying pings have stopped. */
+export const STALE_S = 120;
+
+/** Is any heartbeating watcher still checking the wallets? A watcher can keep sending heartbeats while its checks fail
+ *  or hang (Polymarket refusing, a stuck loop): the "down" alert stays quiet and nothing pings. Each beat says how long
+ *  ago that watcher last finished a check (`ago`, at the beat). null: no watcher is heartbeating (the down alert covers it). */
+export function checksStale(watchers: Watchers, now = Date.now() / 1000): boolean | null {
+  const live = Object.values(watchers).filter((w) => now - w.at < DOWN_S);
+  if (!live.length) return null;
+  return !live.some((w) => w.ago !== null
+    ? w.ago + (now - w.at) < STALE_S
+    : w.started !== null && now - w.started < STALE_S); // just started: its first check is still running
+}
+
+async function watchChecks(watchers: Watchers) {
+  const stale = checksStale(watchers);
+  if (stale === null) return;
+  if ((await getSetting("checks_stale")) === null) return setSetting("checks_stale", stale ? "1" : "0"); // first run: no news
+  const sql = await db();
+  const flipped = await sql`
+    insert into sig_settings values ('checks_stale', ${stale ? "1" : "0"})
+    on conflict (key) do update set value = excluded.value where sig_settings.value <> excluded.value
+    returning key`; // atomic: only one heartbeat sends the alert
+  if (!flipped.length) return;
+  const errors = [...new Set(Object.values(watchers).map((w) => w.error).filter(Boolean))].join("; ");
+  await telegramAll(stale
+    ? `🔴 No pings are coming: the watchers are on but none has checked the wallets for ${STALE_S / 60}+ minutes` +
+      (errors ? ` (${errors})` : "") + ". Restart the watcher from Settings."
+    : "🟢 Wallet checks are running again: pings are back.");
 }
