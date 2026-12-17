@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 import type { Profile, WatchedWallet } from "@/lib/signals/wallets";
+import { TRIAL_STAKE, VERIFIED_STAKE, isVerified } from "@/lib/signals/prices";
 import { addWalletAction, removeWalletAction, type FormState } from "../../actions";
 
 const initial: FormState = { error: null, tries: 0 };
@@ -53,13 +54,28 @@ export function WalletList({ wallets, owner }: { wallets: WatchedWallet[]; owner
         {state.message && <p className="mt-3 text-sm text-blue">{state.message}</p>}
       </form>}
 
-      <div className="border-t border-line">
-        {wallets.length === 0 && (
-          <p className="py-8 text-muted">No wallets yet. Your Mac adds its current list once it&apos;s connected.</p>
-        )}
+      {wallets.length === 0 && (
+        <p className="border-t border-line py-8 text-muted">No wallets yet. Your Mac adds its current list once it&apos;s connected.</p>
+      )}
+      {/* the same list that sets the stake (prices.ts stakeFor), so each wallet sits where it's actually bought */}
+      <Group title="Hand-checked" wallets={wallets.filter((w) => isVerified(w.label))} owner={owner}
+        note={`Picked by Ando and Tony. Auto-bought at $${VERIFIED_STAKE} a ping, up to two of them on one outcome.`} />
+      <Group title="Trial" wallets={wallets.filter((w) => !isVerified(w.label))} owner={owner}
+        note={`Picked by Claude from the wallet search (and any wallet not hand-checked). Auto-bought at $${TRIAL_STAKE} a ping, only when nothing holds the outcome yet. Each stays on trial until about 30 settled buys at break-even or better.`} />
+    </div>
+  );
+}
+
+function Group({ title, note, wallets, owner }: { title: string; note: string; wallets: WatchedWallet[]; owner: boolean }) {
+  if (!wallets.length) return null;
+  return (
+    <section className="border-t border-line pt-10">
+      <p className="eyebrow text-blue">{title} · {wallets.length}</p>
+      <p className="mt-2 max-w-2xl text-sm text-muted">{note}</p>
+      <div className="mt-4 border-t border-line">
         {wallets.map((w) => <Card key={w.id} w={w} owner={owner} />)}
       </div>
-    </div>
+    </section>
   );
 }
 
