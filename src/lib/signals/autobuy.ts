@@ -19,10 +19,10 @@ export type AutoBuy = { on: boolean; cap: number }; // cap: dollars per rolling 
 // from +$4,939 to +$759), so it only stops a runaway bug (signals-quant, 16 Dec 2026)
 const DEFAULT: AutoBuy = { on: false, cap: 1000 };
 
-/** Wallets whose pings still come and can be approved, but are never bought without a tap: never backtested, rejected
- * by the wallet search, and losing under today's checks over the last 60 days (Car −$5.2k, eightpenguins −$4.0k at
- * $1k a bet). Ando, 16 Dec 2026. Matched on the ping's wallet label, any case. */
-export const NO_AUTO_BUY = ["car", "eightpenguins"];
+/** Wallets whose pings still come and can be approved, but are never bought without a tap. Matched on the ping's
+ * wallet label, any case. Empty since 18 Dec 2026: Ando put Car and eightpenguins back on auto-buy (they had been
+ * excluded on 16 Dec: never backtested, −$5.2k / −$4.0k over the 60 days before, at $1k a bet). */
+export const NO_AUTO_BUY: string[] = [];
 /** Auto-buy skips pings at or above this price (16 Dec 2026, prereg/RULES.md rule a: 90c+ first buys lost money on 280
  *  wallets we don't follow, -3.7% Oct-Dec vs +8.3%). They still ping and Approve still buys them. */
 export const AUTO_MAX_PRICE = 0.9;
