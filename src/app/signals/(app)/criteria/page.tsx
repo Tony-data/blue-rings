@@ -13,7 +13,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Wallets",
     rows: [
       ["Only the tracked wallets ping (see Wallets). Nothing pings for anyone else.", "data/watchlist.json"],
-      ["Each wallet is checked every 5 seconds, skipping Polymarket's 5-minute cache.", "rules.py · poll_seconds = 5"],
+      ["Each wallet is checked every second (at most 10 wallet reads a second: more wallets stretch the round), skipping Polymarket's 5-minute cache.", "rules.py · poll_seconds = 1, max_rps = 10"],
       ["Two watchers run: Tony's Mac and Ando's PC. A ping reaches phones once, from whichever sees the trade first.", "site.py · source_id; ingest · dedupe"],
     ],
   },
@@ -70,7 +70,8 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Why the rules changed",
     note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
     rows: [
-      ["18 Dec (latest) · Every fill now counts toward the $250 / $500 line. When one transaction filled several of a wallet's orders on the same outcome, the watcher counted only the first, so those buys pinged late, too small or not at all (aenews2's five fills in one Fed transaction counted as one). Same rule, counted right; the backtests had the same undercount, so live may ping a little more often and earlier.", "watch.py · keyed()"],
+      ["18 Dec (latest) · Wallets are checked every second (was 2): a trade waits ~0.5 s on average before it's looked at instead of ~1 s. At most 10 wallet reads a second, so adding wallets stretches the round instead of hitting Polymarket's rate limit. Speed only.", "rules.py · poll_seconds, max_rps"],
+      ["18 Dec · Every fill now counts toward the $250 / $500 line. When one transaction filled several of a wallet's orders on the same outcome, the watcher counted only the first, so those buys pinged late, too small or not at all (aenews2's five fills in one Fed transaction counted as one). Same rule, counted right; the backtests had the same undercount, so live may ping a little more often and earlier.", "watch.py · keyed()"],
       ["18 Dec · Faster auto-buys, no rule change: connections to the website and Polymarket stay open between pings, and the buying computer looks a market up as soon as its ping is seen. A new connection from Australia costs ~0.6–0.9 s more than an open one. Settings → speed shows the effect.", "site.py · _http; autobuy.py · warm()"],
       ["18 Dec · Car and eightpenguins are auto-bought again, like the other hand-checked wallets ($75 a ping). Ando asked for it. They were left out on 16 Dec because they were never backtested and lost −$5.2k / −$4.0k over the 60 days before at $1k a bet.", "autobuy.ts · NO_AUTO_BUY"],
       ["16 Dec · Hand-checked wallets are bought at a flat $75 at every price (was $37.50 outside 10–50¢). Those pings made money in both backtest periods: +3.8¢ per $1 Jun–Oct, +11.8¢ Oct–Dec. Ando asked for it.", "prices.ts · VERIFIED_STAKE"],
