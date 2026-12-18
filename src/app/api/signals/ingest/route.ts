@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
       await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
         { note, approvable: !!now && !now.why && !now.queued });
-      await sql`update sig_pings set notified = true where id = ${id}`;
+      await sql`update sig_pings set notified = true, auto_note = ${note} where id = ${id}`;
     });
   } else if (!id && kind === "trade" && side === "BUY") {
     // the other watcher sent this trade first: hand over the auto-buy it queued, in case this one is the buyer

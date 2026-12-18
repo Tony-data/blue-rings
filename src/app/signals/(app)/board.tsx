@@ -238,6 +238,7 @@ function Row({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
           <span className={`eyebrow rounded-full px-2.5 py-1 ${v.cls}`}>{v.label}</span>
           {p.status && <span className="eyebrow text-muted">{p.status} · {p.decidedVia}</span>}
           {p.hold && <span className="eyebrow text-muted">{p.hold}</span>}
+          {p.autoNote && p.autoNote !== p.hold && <span className="eyebrow text-muted">On arrival: {p.autoNote}</span>}
           {p.late && !thin && !p.hold && <span className="eyebrow text-muted">{p.late}</span>}
         </div>
         <a href={p.url} target="_blank" rel="noreferrer" className="display mt-2 block text-2xl leading-tight hover:text-blue">{p.headline}</a>

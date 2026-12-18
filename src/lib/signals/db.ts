@@ -83,6 +83,8 @@ async function createTables(sql: ReturnType<typeof client>) {
     sql`create index if not exists sig_pings_token_wallet on sig_pings (token_id, wallets, trade_ts)`,
     // why a ping can't be approved (a repeat add, a longshot, an agreement note); null = approvable
     sql`alter table sig_pings add column if not exists hold text`,
+    // what auto-buy decided when the ping arrived (the Telegram note): the only record of why one wasn't bought
+    sql`alter table sig_pings add column if not exists auto_note text`,
     // the price 1, 5 and 15 minutes after the ping, saved once read: Polymarket drops 1-minute prices after ~7 days
     sql`alter table sig_pings add column if not exists delayed jsonb`,
     // two watchers (Mac + backup PC) send the same pings: source ids are a 48-bit hash of the trade, and `dedupe`

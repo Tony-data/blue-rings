@@ -32,6 +32,7 @@ export type Ping = {
   tokenId: string | null;
   conditionId: string | null;
   hold: string | null; // why it can't be approved; null = approvable
+  autoNote: string | null; // what auto-buy decided on arrival (ingest), e.g. "🤖 Auto-buying $75"
   saved: Delayed | null; // prices 1/5/15 min after the ping, once saved
   status: Status | null; // this person's decision
   decidedVia: string | null;
@@ -67,6 +68,7 @@ export function toPing(r: Row): Ping {
     tokenId: r.token_id as string | null,
     conditionId: (r.condition_id as string | null) ?? null,
     hold: (r.hold as string | null) ?? null,
+    autoNote: (r.auto_note as string | null) ?? null,
     saved: (r.delayed as Delayed | null) ?? null,
     status: (r.status as Status | null) ?? null,
     decidedVia: (r.via as string | null) ?? null,
