@@ -30,12 +30,13 @@ async function fetchChunk(ids: string[], closed: boolean): Promise<Market[]> {
   const q = new URLSearchParams(ids.map((id) => ["clob_token_ids", id]));
   q.set("limit", String(2 * CHUNK)); // Gamma returns 20 markets unless told otherwise: half of every 40 went missing
   if (closed) q.set("closed", "true"); // Gamma leaves resolved markets out unless asked
-  try {
-    const res = await fetch(`${GAMMA}?${q}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) } /* live prices: fresh each time, no cache write */);
-    return res.ok ? ((await res.json()) as Market[]) : [];
-  } catch {
-    return []; // no price: the row just shows without the P&L line
+  for (const ms of [4_000, 8_000]) { // one retry: a single failed read used to cost the whole auto-buy
+    try {
+      const res = await fetch(`${GAMMA}?${q}`, { cache: "no-store", signal: AbortSignal.timeout(ms) } /* live prices: fresh each time, no cache write */);
+      if (res.ok) return (await res.json()) as Market[];
+    } catch {} // timed out or unreachable
   }
+  return []; // no price: the row just shows without the P&L line
 }
 
 /** Prices by token id, plus `asOf`: when they were read (seconds), so "too late" is judged at that moment. */
