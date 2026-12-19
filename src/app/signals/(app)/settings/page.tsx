@@ -5,7 +5,7 @@ import { listKeys } from "@/lib/signals/keys";
 import type { Watchers } from "@/app/api/signals/heartbeat/route";
 import { autoBuy, autoSpent } from "@/lib/signals/autobuy";
 import { pushoverToken, telegramConfigured } from "@/lib/signals/phone";
-import { SettingsForms, type Fills, type Person, type Speed } from "./forms";
+import { SettingsForms, type Failure, type Fills, type Person, type Speed } from "./forms";
 
 export default function SettingsPage() {
   return (
@@ -38,9 +38,13 @@ async function Settings() {
                   from sig_orders o join sig_pings p on p.id = o.ping_id
                   where o.status = 'filled' and o.usd > 0 and o.shares > 0 and p.price is not null`)[0] as Fills)
     : null;
+  // every buy that didn't go through, newest first, with the buyer's own reason
   const failed = user.isAdmin
-    ? ((await sql`select count(*)::int as n from sig_orders where status = 'failed'`)[0] as { n: number }).n
-    : 0;
+    ? ((await sql`select o.ping_id as id, extract(epoch from o.created)::float as at, coalesce(o.via, 'tap') as via, o.error,
+                    p.wallets, p.outcome, p.title, p.url, p.price, o.ask_at_buy as ask
+                  from sig_orders o join sig_pings p on p.id = o.ping_id
+                  where o.status = 'failed' order by o.created desc limit 500`) as Failure[])
+    : [];
   // how fast: the wallet's trade -> the website (watcher), website -> buyer (claim), buyer -> filled (Polymarket)
   const speed = user.isAdmin
     ? ((await sql`

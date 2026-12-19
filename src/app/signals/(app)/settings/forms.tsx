@@ -49,8 +49,10 @@ function Block({ index, title, children }: { index: string; title: string; child
 
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
 export type Fills = { n: number; usd: number; over: number; auto: number };
+export type Failure = { id: number; at: number; via: string; error: string | null; wallets: string | null; outcome: string | null;
+  title: string | null; url: string; price: number | null; ask: number | null };
 export type Speed = { detect: number | null; pings: number; pickup: number | null; fill: number | null; total: number | null; n: number };
-type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: number;
+type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: Failure[];
   sweep: { at: number; error: string | null } | null; speed: Speed | null } | null;
 const secs = (x: number | null) => (x === null ? "?" : `${x.toFixed(x < 10 ? 1 : 0)}s`);
 
@@ -235,8 +237,25 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                   ? `Real buys so far: ${auto.fills.n} (${auto.fills.auto} without a tap), $${auto.fills.usd.toFixed(2)} spent, ` +
                     `filled on average ${(auto.fills.over * 100).toFixed(1)}¢ ${auto.fills.over >= 0 ? "above" : "below"} the ping price. `
                   : "No real buys yet. "}
-                {auto.failed ? `${auto.failed} didn't go through (each one's reason was sent on Telegram).` : ""}
+                {auto.failed.length ? `${auto.failed.length} didn't go through.` : ""}
               </p>
+            )}
+            {!!auto?.failed.length && (
+              <details className="text-sm">
+                <summary className="cursor-pointer text-blue">Why each one didn&apos;t go through</summary>
+                <ul className="mt-2 divide-y divide-line">
+                  {auto.failed.map((f) => (
+                    <li key={f.id} className="py-2">
+                      <a href={f.url} target="_blank" rel="noreferrer" className="hover:text-blue">{f.outcome} · {f.title}</a>
+                      <p className="text-muted">
+                        {at(f.at)} · {f.wallets}{f.price === null ? "" : ` at ${(f.price * 100).toFixed(1)}¢`} · {f.via === "auto" ? "auto-buy" : "approved by tap"}
+                        {f.ask === null ? "" : ` · cheapest seller ${(f.ask * 100).toFixed(1)}¢`}
+                      </p>
+                      <p>{f.error ?? "No reason was recorded."}</p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
             {auto?.speed && (
               <p className="text-sm text-muted">
