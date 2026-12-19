@@ -7,6 +7,7 @@
 import { db } from "@/lib/signals/db";
 import { keyOwner } from "@/lib/signals/keys";
 import { telegramAll } from "@/lib/signals/phone";
+import { whyFailed } from "@/lib/signals/prices";
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const text = (v: unknown, n: number) => (typeof v === "string" && v ? v.slice(0, n) : null);
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
           (p.price !== null ? ` (ping ${cents(p.price)}, ${usd / shares >= p.price ? "+" : "−"}${cents(Math.abs(usd / shares - p.price))})` : "") +
           ` · ${shares.toFixed(1)} shares\n${p.url}`
         : `💸 Order sent for ${what}: Polymarket is still matching it, check the position.\n${p.url}`
-      : `⚠️ Didn't buy ${what}: ${text(b.error, 300) ?? "unknown error"}\n${p.url}`);
+      : `⚠️ Didn't buy ${what}: ${whyFailed(text(b.error, 300), p.price, ask)}\n${p.url}`);
   }
   return Response.json({ ok: !!p });
 }

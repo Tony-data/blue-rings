@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { User } from "@/lib/signals/auth";
 import type { Heartbeat } from "@/app/api/signals/heartbeat/route";
+import { whyFailed } from "@/lib/signals/prices";
 import {
   changePasswordAction,
   createKeyAction,
@@ -249,9 +250,8 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                       <a href={f.url} target="_blank" rel="noreferrer" className="hover:text-blue">{f.outcome} · {f.title}</a>
                       <p className="text-muted">
                         {at(f.at)} · {f.wallets}{f.price === null ? "" : ` at ${(f.price * 100).toFixed(1)}¢`} · {f.via === "auto" ? "auto-buy" : "approved by tap"}
-                        {f.ask === null ? "" : ` · cheapest seller ${(f.ask * 100).toFixed(1)}¢`}
                       </p>
-                      <p>{f.error ?? "No reason was recorded."}</p>
+                      <p>{whyFailed(f.error, f.price, f.ask)}</p>
                     </li>
                   ))}
                 </ul>
