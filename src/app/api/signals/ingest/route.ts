@@ -66,11 +66,12 @@ export async function POST(request: Request) {
   const hold = repeat ? "Adding to position: only the first buy per market is approvable" : str(b.hold, 200);
   const rows = (await sql`
     insert into sig_pings (source_id, trade_ts, kind, headline, body, url, wallets, side, outcome, title, price, usd,
-      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold, dedupe, last_fill)
+      token_id, condition_id, grade, score, reasons, price_now, move_from, move_secs, n_trades, n_wallets, fill_ok, fill_text, hold, dedupe, last_fill, eval_at)
     values (${sourceId}, ${tradeTs}, ${kind}, ${headline}, ${body}, ${url}, ${wallets}, ${side},
       ${str(b.outcome, 200)}, ${str(b.title, 500)}, ${num(b.price)}, ${num(b.usd)}, ${tokenId},
       ${str(b.condition_id, 100)}, ${str(b.grade, 20)}, ${num(b.score)}, ${JSON.stringify(why)}::jsonb, ${num(b.price_now)},
-      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${hold}, ${dedupe}, ${num(b.last_fill)})
+      ${num(b.move_from)}, ${num(b.move_secs)}, ${num(b.n_trades)}, ${num(b.n_wallets)}, ${fillOk}, ${str(b.fill_text, 500)}, ${hold}, ${dedupe}, ${num(b.last_fill)},
+      case when ${b.notify === true}::boolean then now() end)
     on conflict do nothing returning id`) as { id: number }[]; // a taken source_id or dedupe: already have it
 
   const id = rows[0]?.id;
@@ -81,26 +82,47 @@ export async function POST(request: Request) {
   // heartbeat (up to 10 s later). Its claim (api/signals/orders) still makes sure only one watcher buys it.
   type Order = { ping_id: number; token_id: string; price: number | null; last_fill: number | null; title: string | null; outcome: string | null; stake?: number | null };
   let order: Order | null = null;
-  if (id && b.notify === true) {
+  // Stored but never checked (a restarted watcher's silent copy came first, or the check hit an error): this live copy
+  // does it. One caller wins the claim; a check that started over 30 s ago and never finished counts as failed.
+  const live = id ?? (b.notify === true
+    ? ((await sql`update sig_pings set eval_at = now() where (source_id = ${sourceId} or dedupe = ${dedupe})
+                    and not eval_done and not notified and received > now() - interval '15 minutes'
+                    and (eval_at is null or eval_at < now() - interval '30 seconds') returning id`) as { id: number }[])[0]?.id
+    : undefined);
+  if (live && b.notify === true) {
     // a buy: check it like the Waiting tab does; buttons only if it passes, and auto-buy (if on) queues it now
-    const now = kind === "trade" && side === "BUY" && !hold ? await onNewPing(id, num(b.price), wallets) : null;
+    const now = kind === "trade" && side === "BUY" && !hold
+      ? await onNewPing(live, num(b.price), wallets).catch(async (err) => { // let the watcher's retry check it again
+          await sql`update sig_pings set eval_at = null where id = ${live}`;
+          throw err;
+        })
+      : null;
     const note = !now ? hold
       : now.why ? `Can't be approved: ${now.why}`
       : now.queued ? `🤖 Auto-buying $${now.queued}`
       : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway"
       : now.manual ? `${now.manual}: Approve to buy it` : null;
-    if (now?.queued && tokenId) order = { ping_id: id, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), title: str(b.title, 500), outcome: str(b.outcome, 200), stake: now.queued };
+    if (now?.queued && tokenId) order = { ping_id: live, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), title: str(b.title, 500), outcome: str(b.outcome, 200), stake: now.queued };
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
-      await sendPing({ id, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
+      await sql`update sig_pings set eval_done = true where id = ${live}`;
+      await sendPing({ id: live, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
         { note, approvable: !!now && !now.why && !now.queued });
-      await sql`update sig_pings set notified = true, auto_note = ${note} where id = ${id}`;
+      await sql`update sig_pings set notified = true, auto_note = ${note} where id = ${live}`;
     });
   } else if (!id && kind === "trade" && side === "BUY") {
-    // the other watcher sent this trade first: hand over the auto-buy it queued, in case this one is the buyer
-    order = ((await sql`select p.id as ping_id, p.token_id, p.price, p.last_fill, p.title, p.outcome, o.stake
-                        from sig_orders o join sig_pings p on p.id = o.ping_id
-                        where (p.source_id = ${sourceId} or p.dedupe = ${dedupe}) and o.status = 'queued'
-                          and o.created > now() - interval '15 minutes' limit 1`) as Order[])[0] ?? null;
+    // The other watcher sent this trade first: hand over the auto-buy it queued, in case this one is the buyer. Its copy
+    // often lands while the first is still being checked, so wait for that (2.5 s at most) instead of a heartbeat (10 s).
+    for (const until = Date.now() + 2_500; ; await new Promise((r) => setTimeout(r, 200))) {
+      const [p] = (await sql`select p.id as ping_id, p.token_id, p.price, p.last_fill, p.title, p.outcome, o.stake, o.status,
+                               p.eval_at is not null and not p.eval_done and not p.notified
+                                 and p.eval_at > now() - interval '30 seconds' as checking
+                             from sig_pings p left join sig_orders o on o.ping_id = p.id and o.created > now() - interval '15 minutes'
+                             where p.source_id = ${sourceId} or p.dedupe = ${dedupe} limit 1`) as
+        (Order & { status: string | null; checking: boolean })[];
+      if (p?.status === "queued")
+        order = { ping_id: p.ping_id, token_id: p.token_id, price: p.price, last_fill: p.last_fill, title: p.title, outcome: p.outcome, stake: p.stake };
+      if (!p || p.status || !p.checking || Date.now() > until) break;
+    }
   }
   return Response.json({ id: id ?? null, duplicate: !id, order });
 }
