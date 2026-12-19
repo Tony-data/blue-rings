@@ -285,20 +285,32 @@ function Row({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
 }
 
 /** What $1,000 would be worth now if bought at the ping, or 1, 5 or 15 minutes after it, and at the price auto-buy
- *  really paid when it bought this ping (a real fill: no 1¢ cost added). */
+ *  really paid when it bought this ping (a real fill: no 1¢ cost added). We never sell, so while the market is open
+ *  "If it wins" shows what each entry pays at the end (a loss costs the whole stake); once resolved, "Final" is it. */
 function IfBought({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
   const rows: [string, number | undefined, boolean?][] = [
     ["At the ping", p.price ?? undefined],
     ...(autoPrice ? [["Auto-buy paid", autoPrice, true] as [string, number, boolean]] : []),
     ...DELAYS.map((m): [string, number | undefined] => [`+${m} min`, p.delayed[m]]),
   ];
+  const over = !!p.live?.closed;
   return (
     <div className="w-full min-w-[13rem] border border-line bg-surface p-3 text-sm md:w-auto">
-      <p className="eyebrow mb-2 text-muted">If you bought ${COPY_USD.toLocaleString()}</p>
+      <p className="eyebrow mb-2 text-muted">If you bought ${COPY_USD.toLocaleString()} and held</p>
       <table className="w-full tabular">
+        <thead>
+          <tr className="text-xs text-muted">
+            <th className="text-left font-normal">Bought</th>
+            <th className="pr-3 text-right font-normal">Price</th>
+            <th className="text-right font-normal">{over ? "Final" : "Now"}</th>
+            {!over && <th className="pl-3 text-right font-normal">If it wins</th>}
+          </tr>
+        </thead>
         <tbody>
           {rows.map(([label, price, real]) => {
-            const v = price === undefined ? null : copyPnl(real ? price - COST : price, p.now!, p.live?.fee ?? 0);
+            const at = (worth: number) =>
+              price === undefined ? null : copyPnl(real ? price - COST : price, worth, p.live?.fee ?? 0);
+            const v = at(p.now!), win = at(1);
             return (
               <tr key={label}>
                 <td className="py-0.5 pr-3 text-muted">{label}</td>
@@ -306,12 +318,14 @@ function IfBought({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
                 <td className={`py-0.5 text-right font-medium ${v === null ? "text-muted" : v >= 0 ? "text-blue" : "text-red"}`}>
                   {v === null ? "—" : money(v)}
                 </td>
+                {!over && <td className="py-0.5 pl-3 text-right text-muted">{win === null ? "—" : money(win)}</td>}
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-muted">Worth now at {cents(p.now!)}, after 1¢ cost{p.live?.fee ? ` and a ${Math.round(p.live.fee * 100)}% taker fee` : ""}</p>
+      <p className="mt-2 max-w-[18rem] text-xs text-muted">
+        {over ? `Resolved: paid ${cents(p.now!)} a share` : `Still open, at ${cents(p.now!)} now; a loss costs the $${COPY_USD.toLocaleString()}`}, after 1¢ cost{p.live?.fee ? ` and a ${Math.round(p.live.fee * 100)}% taker fee` : ""}</p>
     </div>
   );
 }
