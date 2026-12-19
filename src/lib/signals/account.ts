@@ -1,8 +1,9 @@
 /** Server only: the shared trading account's real P&L from Polymarket, live, plus hourly snapshots for the curve. */
 import { cache } from "react";
-import { db, getSetting } from "./db";
+import { db, getSetting, setSetting } from "./db";
 import { getJson } from "./pmfetch";
-export { staleAt } from "./pmfetch";
+import { staleAt } from "./pmfetch";
+export { staleAt };
 
 export const ACCOUNT = "0x1bbb8ac23b6a3c668a680ff0de8f4ad80157f958"; // the trading account (a public address)
 const API = "https://data-api.polymarket.com/v2";
@@ -20,6 +21,30 @@ export type Pos = {
   realized_pnl: number | null; total_size: number | null; last_event_at: number | null; first_entry_at: number | null;
 };
 export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
+
+/** When the saved copy the board is showing was read (ms), or null when Polymarket answered. */
+export let savedAt: number | null = null;
+const SAVED_KEY = "account_positions", SAVE_EVERY_MS = 5 * 60_000, SAVED_MAX_MS = 12 * 3600_000;
+let lastSave = 0;
+
+/** Every position, or the last copy saved in the database (12 hours at most) while Polymarket refuses: a new server has
+ *  nothing in memory to fall back on. Board only: the daily report and the saved P&L curve use accountPositions(). */
+const boardPositions = cache(async (): Promise<Pos[]> => {
+  try {
+    const all = await accountPositions();
+    savedAt = null;
+    if (!staleAt && Date.now() - lastSave > SAVE_EVERY_MS) {
+      lastSave = Date.now();
+      await setSetting(SAVED_KEY, JSON.stringify({ at: lastSave, all })).catch(() => {}); // only a fallback
+    }
+    return all;
+  } catch (err) {
+    const got = JSON.parse((await getSetting(SAVED_KEY)) ?? "null") as { at: number; all: Pos[] } | null;
+    if (!got || Date.now() - got.at > SAVED_MAX_MS) throw err;
+    savedAt = got.at;
+    return got.all;
+  }
+});
 
 /** Every position the account has held (open and closed). */
 export const accountPositions = cache(async (): Promise<Pos[]> => {
@@ -50,7 +75,7 @@ export type Bought = { usd: number; pnl: number | null };
  *  after entry fees. Pings with no such buy are left out; null when Polymarket can't be read. */
 export async function boughtFor(pings: { id: number; tokenId: string | null; tradeTs: number }[]): Promise<Record<number, Bought> | null> {
   try {
-    const [trades, positions] = await Promise.all([accountTrades(), accountPositions()]);
+    const [trades, positions] = await Promise.all([accountTrades(), boardPositions()]);
     const out: Record<number, Bought> = {};
     for (const p of pings) {
       const buys = trades.filter((t) => t.side === "BUY" && t.token_id === p.tokenId && t.timestamp >= p.tradeTs);
@@ -78,14 +103,17 @@ const marketUrl = (p: Pos) =>
 
 /** Profit so far: every position at today's prices, less entry fees. Null when Polymarket can't be read. */
 export async function livePnl(): Promise<number | null> {
-  return (await livePoint())?.v ?? null;
+  return accountPositions().then(total, () => null);
 }
 
-/** The live P&L with the time it was read. */
+const total = (ps: Pos[]) => ps.reduce((s, p) => s + netPnl(p), 0);
+
+/** The P&L for the board, with the time it was read. */
 export async function livePoint(): Promise<{ t: number; v: number } | null> {
   try {
     // ponytail: exit fees on positions sold early aren't in entry_fees_usdc; add them if we start selling
-    return { t: Date.now() / 1000, v: (await accountPositions()).reduce((s, p) => s + netPnl(p), 0) };
+    const v = total(await boardPositions());
+    return { t: (savedAt ?? Date.now()) / 1000, v };
   } catch {
     return null;
   }
@@ -140,7 +168,7 @@ async function followed(ps: Pos[]): Promise<Record<string, Copied>> {
 /** Positions still held, biggest first, each with its P&L after entry fees. Null when Polymarket can't be read. */
 export async function openBets(): Promise<(Pos & { pnl: number; url: string } & Copied)[] | null> {
   try {
-    const open = (await accountPositions()).filter((p) => p.status === "OPEN" && p.current_size > 0);
+    const open = (await boardPositions()).filter((p) => p.status === "OPEN" && p.current_size > 0);
     const who = await followed(open);
     return open
       .sort((a, b) => b.current_value - a.current_value)
@@ -157,7 +185,7 @@ export type ClosedBet = Copied & { token_id: string; title: string; outcome: str
  *  Null when Polymarket can't be read. */
 export async function closedBets(): Promise<ClosedBet[] | null> {
   try {
-    const done = (await accountPositions()).filter((p) => p.status === "CLOSED");
+    const done = (await boardPositions()).filter((p) => p.status === "CLOSED");
     const who = await followed(done);
     return done
       .map((p) => {

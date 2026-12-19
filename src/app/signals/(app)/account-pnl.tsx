@@ -1,6 +1,6 @@
 /** The trading account's real P&L on the board: all-time, today (Sydney), and an hourly curve ending at the live value. */
 import { PnlCurve } from "./pnl-curve";
-import { closedBets, lastError, livePoint, openBets, openOrders, pnlHistory, staleAt } from "@/lib/signals/account";
+import { closedBets, lastError, livePoint, openBets, openOrders, pnlHistory, savedAt, staleAt } from "@/lib/signals/account";
 
 const money = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
 const tone = (x: number) => (x >= 0 ? "text-green" : "text-red");
@@ -15,7 +15,8 @@ const when = (t: number) =>
 export async function AccountPnl() {
   const [live, { pts, dayStart }, bets, resting, closed] = await Promise.all([livePoint(), pnlHistory(), openBets(), openOrders(), closedBets()]);
   const now = live?.v ?? null;
-  const line = live ? [...pts, live] : pts;
+  const old = savedAt ?? staleAt; // showing figures read earlier
+  const line = live && live.t >= (pts.at(-1)?.t ?? 0) ? [...pts, live] : pts;
   return (
     <section className="py-10">
       <p className="eyebrow text-blue">00 / Trading account</p>
@@ -26,7 +27,7 @@ export async function AccountPnl() {
           note={`vs ${money(dayStart)} at midnight`} />
       </div>
       <p className="mt-2 text-sm text-muted">
-        {now === null ? `Polymarket can't be read right now${lastError ? ` (${lastError})` : ""}.` : staleAt ? `Polymarket is busy: figures from ${when(staleAt / 1000)}, fees included.` : "Live from Polymarket, fees included. Open bets at today's prices."}
+        {now === null ? `Polymarket can't be read right now${lastError ? ` (${lastError})` : ""}.` : old ? `Polymarket is busy: figures from ${when(old / 1000)}, fees included.` : "Live from Polymarket, fees included. Open bets at today's prices."}
       </p>
       <PnlCurve pts={line} />
       <h3 className="eyebrow mt-8 text-muted">Open bets{bets ? ` · ${bets.length}` : ""}</h3>
