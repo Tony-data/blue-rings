@@ -21,8 +21,12 @@ export async function POST(request: Request) {
   const sql = await db();
 
   if (b.status === "sending") {
-    const won = await sql`update sig_orders set status = 'sending', updated = now(), sent = now()
-                          where ping_id = ${pingId} and status = 'queued' returning ping_id`;
+    // `claim`: a code the buyer makes up for this one attempt. If our answer got lost it asks again with the same code
+    // and still has the order; anyone else's code (or none) is refused.
+    const claim = text(b.claim, 64);
+    const won = await sql`update sig_orders set status = 'sending', updated = now(), sent = coalesce(sent, now()), claim = ${claim}
+                          where ping_id = ${pingId} and (status = 'queued' or (status = 'sending' and claim = ${claim}))
+                          returning ping_id`;
     return Response.json({ ok: won.length === 1 });
   }
   if (b.status !== "filled" && b.status !== "failed") return Response.json({ error: "bad status" }, { status: 400 });

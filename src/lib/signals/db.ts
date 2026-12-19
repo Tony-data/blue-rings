@@ -115,6 +115,7 @@ async function createTables(sql: ReturnType<typeof client>) {
     // best ask when the buyer placed it: a shadow test of "skip if the ask fell 0.5¢ under the ping" (FINDINGS #80)
     sql`alter table sig_orders add column if not exists ask_at_buy double precision`,
     sql`alter table sig_orders add column if not exists stake double precision`, // dollars to spend: prices.stakeFor()
+    sql`alter table sig_orders add column if not exists claim text`, // the buyer's code for its claim: see api/signals/orders
     // the auto-buy check: when it started and when it finished, so a second watcher's copy can wait for it or redo it
     sql`alter table sig_pings add column if not exists eval_at timestamptz`,
     sql`alter table sig_pings add column if not exists eval_done boolean not null default false`,
