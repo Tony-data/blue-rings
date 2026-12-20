@@ -34,6 +34,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/signals/res
   const pos = positions(paper, live, (p) => delayed[p.id]?.[at]);
   const c = curve(pos, asOf);
   const uncounted = paper.length - pos.length;
+  const settled = pos.filter((x) => x.closed), settledPnl = settled.reduce((s, x) => s + x.pnl, 0);
   const beat = await getSetting("heartbeat");
   const since = pings.length ? Math.min(...pings.map((p) => p.tradeTs)) : asOf;
 
@@ -58,9 +59,11 @@ async function Results({ searchParams }: { searchParams: PageProps<"/signals/res
       </section>
 
       <Section index="01" title="Paper portfolio">
-        <div className="grid gap-px bg-line sm:grid-cols-4">
+        <div className="grid gap-px bg-line lg:grid-cols-5">
           <Tile label="Return per bet" value={ret(c.pts.at(-1)!.v, pos.length * SIZE)} cls={tone(c.pts.at(-1)!.v)}
             note={`average of ${pos.length} bets · ${money(c.pts.at(-1)!.v)} at $${SIZE.toLocaleString()} a bet`} />
+          <Tile label="Settled bets only" value={ret(settledPnl, settled.length * SIZE)} cls={tone(settledPnl)}
+            note={settled.length ? `${settled.length} finished bets · ${money(settledPnl)} at $${SIZE.toLocaleString()} a bet` : "none finished yet"} />
           <Tile label="Return on money needed" value={ret(c.pts.at(-1)!.v, c.peakCapital)} cls={tone(c.pts.at(-1)!.v)}
             note={`needed: ${c.peakCapital / SIZE} bets' worth at once (${usd(c.peakCapital)} at $${SIZE.toLocaleString()} a bet)`} />
           <Tile label="Worst drawdown" value={ret(c.drawdown, c.peakCapital)} cls={tone(c.drawdown)}
