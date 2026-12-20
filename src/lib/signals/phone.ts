@@ -90,6 +90,7 @@ export async function sendPing(p: Pick<Ping, "id" | "kind" | "grade" | "headline
   const [tg, po] = await Promise.all([telegramConfigured(), pushoverToken()]);
   await Promise.all(
     users.map(async (u) => {
+      if (p.side === "SELL" && u.is_admin) return; // owners get one exit message, for bets the account holds: exits.ts
       if (u.telegram_chat_id && tg) {
         const buttons_ = approvable && u.is_admin; // only an owner's Approve buys: others get the ping to read
         try {

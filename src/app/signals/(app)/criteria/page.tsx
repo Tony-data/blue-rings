@@ -24,7 +24,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
       ["A wallet's buys of the same outcome within 30 minutes are added up as one buy.", "rules.py · add_up_minutes = 30"],
       ["It pings when that total reaches $250 for prices between 10¢ and 50¢ …", "rules.py · min_usd_cheap = 250, cheap_lo = 0.10, cheap_hi = 0.50"],
       ["… or $500 at any other price, and again each time another full line is added. (Halved 14 Dec: see Changes.)", "rules.py · min_usd = 500"],
-      ["A sell of $1,000 or more pings as an Exit, only if we pinged that wallet's buy of the same outcome.", "rules.py · sells = True, min_usd_sell = 1000; watch.py · handle()"],
+      ["A sell of $1,000 or more shows on the site as an Exit, only if we pinged that wallet's buy of the same outcome. Owners don't get it on Telegram: the next rule covers the bets we hold.", "rules.py · sells = True, min_usd_sell = 1000; watch.py · handle()"],
       ["When a wallet we copied gets out of a bet the account still holds, the owners get a Telegram message: once at half gone, once at nearly all. Small sales add up, and buying the other side counts. Nothing is sold.", "exits.ts · checkExits()"],
       ["\"N wallets agree\": 2+ tracked wallets buy the same outcome within 24 hours, each with $250 or more.", "rules.py · cluster_wallets = 2, cluster_hours = 24, cluster_min_usd = 250"],
     ],
