@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
+import { getSetting } from "@/lib/signals/db";
 import { gist, rulings, tally, type Lean } from "@/lib/signals/rulings";
 
 const LEAN: Record<Lean, { label: string; cls: string }> = {
@@ -20,6 +21,7 @@ const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-AU", { time
 
 async function Rulings() {
   await requireUser();
+  const checked = Number(await getSetting("rulings_checked"));
   const all = await rulings(), { since, before } = tally(all);
   return (
     <div className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
@@ -42,6 +44,7 @@ async function Rulings() {
         <p className="mt-3 max-w-2xl text-sm text-muted">
           New rulings on markets we&apos;ve pinged in the last 30 days appear here within minutes and are judged the next morning. Owners get a Telegram message when
           Polymarket warns of a ruling, rules, or a result is disputed on a bet the account holds.
+          {" "}Last checked {checked ? new Date(checked * 1000).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" }) : "never"} (Sydney).
         </p>
       </section>
       <div className="border-t border-line">
