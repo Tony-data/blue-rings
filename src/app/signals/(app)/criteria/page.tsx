@@ -26,6 +26,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
       ["… or $500 at any other price, and again each time another full line is added. (Halved 14 Dec: see Changes.)", "rules.py · min_usd = 500"],
       ["A sell of $1,000 or more shows on the site as an Exit, only if we pinged that wallet's buy of the same outcome. Owners don't get it on Telegram: the next rule covers the bets we hold.", "rules.py · sells = True, min_usd_sell = 1000; watch.py · handle()"],
       ["When a wallet we copied gets out of a bet the account still holds, the owners get a Telegram message: once at half gone, once at nearly all. Small sales add up, and buying the other side counts. Nothing is sold.", "exits.ts · checkExits()"],
+      ["Owners get a Telegram message when Polymarket warns it may rule on a bet the account holds, when it rules, and when the result is disputed. A ping on a market with a ruling pending says so. Nothing is bought or sold because of it.", "rulings.ts · checkRulings(), pendingNote()"],
       ["\"N wallets agree\": 2+ tracked wallets buy the same outcome within 24 hours, each with $250 or more.", "rules.py · cluster_wallets = 2, cluster_hours = 24, cluster_min_usd = 250"],
     ],
   },

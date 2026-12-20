@@ -1,0 +1,370 @@
+[
+ {
+  "at": 1797735600,
+  "title": "Monica Rambeau and Captain Marvel in Avengers: Doomsday?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Both can be seen in the film; the other side relied on them being frozen and partly hidden"
+ },
+ {
+  "at": 1797620400,
+  "title": "Will Loki die in Avengers: Doomsday?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "His body is shown; the other side relied on him dying before the film starts"
+ },
+ {
+  "at": 1797451200,
+  "title": "Will David Sacks leave the Trump administration before 2027?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 1,
+  "why": "An advisory council seat counts as still being in the administration"
+ },
+ {
+  "at": 1797361200,
+  "title": "Will Anthropic announce a Millennium Prize solution by December 31, 2026?",
+  "side": "Yes",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "A staff mathematician's proof, mentioned in a company report"
+ },
+ {
+  "at": 1797285600,
+  "title": "Iran full airspace closure by December 15, 2026?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Flights could still run with approval"
+ },
+ {
+  "at": 1797118200,
+  "title": "Will an AI lab announce another Millennium Prize solution by December 31, 2027?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "OpenAI published a proof"
+ },
+ {
+  "at": 1796929200,
+  "title": "Will Coingecko be acquired in 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Majority stake bought"
+ },
+ {
+  "at": 1796767200,
+  "title": "US x Iran effective ceasefire continues through December 3, 2026?",
+  "side": "Yes",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "No strike established, but the press reported strikes around then"
+ },
+ {
+  "at": 1796639400,
+  "title": "Eritrea invades Ethiopia by October 31?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Troops may have been there; the ruling turns on control, facts not given"
+ },
+ {
+  "at": 1796425200,
+  "title": "US x Iran Effective Ceasefire by November 22?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Strikes were still going on"
+ },
+ {
+  "at": 1795719600,
+  "title": "Military action against Saudi Oil Pipeline (East-West) by October 31?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 1,
+  "why": "Only Houthi claims"
+ },
+ {
+  "at": 1795561200,
+  "title": "Jensen Huang admits to another affair with a woman by December 31?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "He told the board about more affairs; the other side relied on \"publicly\""
+ },
+ {
+  "at": 1795450440,
+  "title": "Will Colette Kress be the next CEO of NVIDIA?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Huang himself was named"
+ },
+ {
+  "at": 1795374000,
+  "title": "Will \"Mo Bamba\" by Sheck Wes be on the radio in GTA VI at launch?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "The song plays on the radio in the game"
+ },
+ {
+  "at": 1794505260,
+  "title": "Dota 2: Rottweilas Latam vs Mena Warriors - Game 2 Winner",
+  "side": "Mena Warriors",
+  "lean": "technical",
+  "sure": 2,
+  "why": "Stats site beats the organiser's own announcement"
+ },
+ {
+  "at": 1794326700,
+  "title": "Will \"Ali G: Who Iz I?\" Opening Weekend Box Office be less than $2M?",
+  "side": "Yes",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "No figure exists, lowest bracket by default, which may also be true"
+ },
+ {
+  "at": 1794174720,
+  "title": "Will the Houthis enter Saudi Arabia by October 31?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Claimed, not confirmed"
+ },
+ {
+  "at": 1794164400,
+  "title": "Puffpaw FDV above $400M one day after launch?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Price in a thin pool: literal number against common sense, could go either way"
+ },
+ {
+  "at": 1793729640,
+  "title": "Will Kanye West perform at the 2027 Big Game halftime show?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Market archived with refunds"
+ },
+ {
+  "at": 1793640600,
+  "title": "Will Trump say \"Burger\" in October?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 2,
+  "why": "He said \"hamburger\"; ruled not to contain \"burger\""
+ },
+ {
+  "at": 1793487600,
+  "title": "Will 1win launch a token by October 31, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Token was trading"
+ },
+ {
+  "at": 1793239200,
+  "title": "Will Anthropic have the best AI model on LiveBench (Mathematics) at the end of October 2026?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Leaderboard column is gone; no plain answer"
+ },
+ {
+  "at": 1792944300,
+  "title": "Will the highest temperature in Cape Town be 19°C or higher on October 18?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 3,
+  "why": "An erroneous reading does not count"
+ },
+ {
+  "at": 1792784700,
+  "title": "Will Russia and Ukraine hold any diplomatic meeting by December 31, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Two officials of both governments met"
+ },
+ {
+  "at": 1792681200,
+  "title": "Will the highest temperature in Istanbul be 13°C or below on October 20?",
+  "side": "Yes",
+  "lean": "technical",
+  "sure": 3,
+  "why": "Missing data sends it to the lowest bracket, whatever the weather was"
+ },
+ {
+  "at": 1791224700,
+  "title": "BNB Up or Down on October 5?",
+  "side": "Up",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Closing price was higher, by a cent"
+ },
+ {
+  "at": 1791158400,
+  "title": "Will Iran target an Arab country by October 31, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Drones from Iran hit Iraq"
+ },
+ {
+  "at": 1790794800,
+  "title": "Will OpenAI resume US ChatGPT Pro signups by September 30, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "The $200 plan came back; the other side relied on the plan name"
+ },
+ {
+  "at": 1790298000,
+  "title": "Will Netanyahu use a visual aid during his UNGA speech?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "He held up a device to the audience"
+ },
+ {
+  "at": 1789842900,
+  "title": "Will Bury Town FC win on 2026-09-19?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 1,
+  "why": "Game that did not exist settled as a draw"
+ },
+ {
+  "at": 1789515000,
+  "title": "Will any AI model reach 1520 Overall Arena Score by September 30, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "The score shown was above 1520; the other side relied on a later revision"
+ },
+ {
+  "at": 1788366780,
+  "title": "Will AEK win on 2026-09-02?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 1,
+  "why": "Game that did not exist settled as a 0-0 draw"
+ },
+ {
+  "at": 1787678160,
+  "title": "Alejandro Garcia Carbajal vs. Javier Barranco Cosano: Total Sets O/U 2.5",
+  "side": "Over 2.5",
+  "lean": "technical",
+  "sure": 1,
+  "why": "Unfinished third set counted as played"
+ },
+ {
+  "at": 1787272200,
+  "title": "Will there be Houthi military action against Saudi Arabia by August 15, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Drones hit a Saudi refinery"
+ },
+ {
+  "at": 1785740400,
+  "title": "Will Trump speak to Emmanuel Macron in July?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 1,
+  "why": "No call confirmed"
+ },
+ {
+  "at": 1785526200,
+  "title": "U.S. anti-cartel operation outside of the U.S. by July 31?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 1,
+  "why": "US personnel joined anti-cartel patrols; ruled not direct participation"
+ },
+ {
+  "at": 1785200400,
+  "title": "US announces halt in Iran offensive operations by August 31?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Trump said he paused the strikes"
+ },
+ {
+  "at": 1784857560,
+  "title": "Will U.S. viewership of the 2026 FIFA World Cup Final be between 46 million and 50 million?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "Nielsen figure"
+ },
+ {
+  "at": 1784601720,
+  "title": "Will Trump speak to Andy Burnham in July?",
+  "side": "Yes",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Resolved with refunds, no facts given"
+ },
+ {
+  "at": 1784563200,
+  "title": "China x Philippines military clash before 2027?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 1,
+  "why": "Headlines call it a clash; batons and oars as a \"military\" clash is a stretch, so low confidence"
+ },
+ {
+  "at": 1783121400,
+  "title": "US x Iran diplomatic meeting by July 3, 2026?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 2,
+  "why": "US and Iranian envoys were in Qatar and technical talks were held; ruled out on seniority and format"
+ },
+ {
+  "at": 1782939600,
+  "title": "Will Donald Trump publicly insult Benjamin Netanyahu by June 30, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "What was said is an insult to most people"
+ },
+ {
+  "at": 1782939600,
+  "title": "Will Waymo operate in 11 cities on June 30 2026?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 2,
+  "why": "Waymo runs in those cities; waitlist detail takes them out of the count"
+ },
+ {
+  "at": 1782752940,
+  "title": "Israel x Lebanon diplomatic meeting by July 17, 2026?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Resolved with refunds, no reading given"
+ },
+ {
+  "at": 1782511620,
+  "title": "Will Depay Memphis be the top goalscorer at the 2026 FIFA World Cup?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Duplicate market closed"
+ },
+ {
+  "at": 1782234060,
+  "title": "Will Bilibili Gaming make a roster change before July?",
+  "side": "No",
+  "lean": "unclear",
+  "sure": 1,
+  "why": "Resolved with refunds, no reading given"
+ }
+]
