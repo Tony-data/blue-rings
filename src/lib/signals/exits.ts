@@ -33,9 +33,8 @@ const cents = (p: number) => `${(p * 100).toFixed(1)}¢`;
 export function exitText(who: string, s: NonNullable<ReturnType<typeof stillIn>>, p: Pos) {
   const what = s.left <= 0.1 ? "got out of" : `cut ${Math.round((1 - s.left) * 100)}% of`;
   return `🚪 ${who} ${what} a bet we hold\n${p.title} · ${p.outcome}\n` +
-    `${s.switched ? "They bought the other side" : "They sold"}${s.price === null ? "" : `, worth about ${cents(s.price)} a share to us`}.\n` +
-    `We have ${Math.round(p.current_size)} shares: paid ${cents(p.avg_price)}, now ${cents(p.current_price)} ($${p.current_value.toFixed(0)}).\n` +
-    "Nothing is sold for you: in our tests, selling when they did didn't reliably beat holding." +
+    `${s.switched ? "Switched sides" : "Sold"}${s.price === null ? "" : ` at about ${cents(s.price)}`}. ` +
+    `We paid ${cents(p.avg_price)}, now ${cents(p.current_price)} ($${p.current_value.toFixed(0)})` +
     (p.event_slug ? `\nhttps://polymarket.com/event/${p.event_slug}${p.slug ? `/${p.slug}` : ""}` : "");
 }
 
@@ -54,6 +53,7 @@ export async function checkExits(force = false) {
     select distinct p.token_id, w.wallet, w.label from sig_pings p join sig_wallets w on w.label = p.wallets and w.state = 'active'
     where p.kind = 'trade' and p.side = 'BUY' and w.wallet is not null and p.token_id = any(${held.map((p) => p.token_id)})`) as
     { token_id: string; wallet: string; label: string }[];
+  const news: string[] = []; // one message per check, however many left
   for (const c of copied) {
     const p = held.find((x) => x.token_id === c.token_id)!;
     if (!p.condition_id || c.wallet.toLowerCase() === ACCOUNT) continue;
@@ -69,9 +69,10 @@ export async function checkExits(force = false) {
       const won = (await sql`insert into sig_exits (token_id, wallet, level) values (${c.token_id}, ${c.wallet}, ${level})
         on conflict (token_id, wallet) do update set level = excluded.level, at = now() where sig_exits.level < excluded.level
         returning level`) as unknown[];
-      if (won.length) await telegramAll(exitText(c.label, s, p));
+      if (won.length) news.push(exitText(c.label, s, p));
     } catch (err) {
       console.error("exit check", c.label, err); // one wallet's read failing must not stop the rest
     }
   }
+  if (news.length) await telegramAll(news.join("\n\n"));
 }
