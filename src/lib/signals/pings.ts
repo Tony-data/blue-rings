@@ -32,7 +32,7 @@ export type Ping = {
   tokenId: string | null;
   conditionId: string | null;
   hold: string | null; // why it can't be approved; null = approvable
-  autoNote: string | null; // what auto-buy decided on arrival (ingest), e.g. "🤖 Auto-buying $15"
+  autoNote: string | null; // what auto-buy decided on arrival (ingest), e.g. "🤖 Auto-buying $75"
   saved: Delayed | null; // prices 1/5/15 min after the ping, once saved
   status: Status | null; // this person's decision
   decidedVia: string | null;

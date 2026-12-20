@@ -90,7 +90,7 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   // verified buy (trial pings that bought first cost the five ~$1k in the wallet test). Approve still buys by hand.
   const verified = isVerified(wallets), room = verified ? MAX_PER_OUTCOME : 1;
   const sql0 = await db();
-  // Trial buys are told apart by their wallet, not their stake: stakes change (20 Dec 2026: $25 -> $5).
+  // Trial buys are told apart by their wallet, not their stake: stakes change (20 Dec 2026: $25 -> $5 -> $25).
   const counts = (w: string | null) => !verified || isVerified(w);
   const held = ((await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
     where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
