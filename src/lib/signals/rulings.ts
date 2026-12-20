@@ -19,7 +19,7 @@ const OCT = Date.UTC(2026, 9, 1) / 1000;
 export type Lean = "plain" | "technical" | "unclear";
 export type Ruling = { id: number | null; at: number; title: string; side: string | null; lean: Lean | null; why: string | null; text: string | null };
 
-async function rpc<T>(method: string, params: unknown[]): Promise<T> {
+export async function rpc<T>(method: string, params: unknown[]): Promise<T> {
   let error = "";
   for (const url of RPCS) {
     try {
