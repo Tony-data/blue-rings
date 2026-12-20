@@ -25,6 +25,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
       ["It pings when that total reaches $250 for prices between 10¢ and 50¢ …", "rules.py · min_usd_cheap = 250, cheap_lo = 0.10, cheap_hi = 0.50"],
       ["… or $500 at any other price, and again each time another full line is added. (Halved 14 Dec: see Changes.)", "rules.py · min_usd = 500"],
       ["A sell of $1,000 or more pings as an Exit, only if we pinged that wallet's buy of the same outcome.", "rules.py · sells = True, min_usd_sell = 1000; watch.py · handle()"],
+      ["When a wallet we copied gets out of a bet the account still holds, the owners get a Telegram message: once at half gone, once at nearly all. Small sales add up, and buying the other side counts. Nothing is sold.", "exits.ts · checkExits()"],
       ["\"N wallets agree\": 2+ tracked wallets buy the same outcome within 24 hours, each with $250 or more.", "rules.py · cluster_wallets = 2, cluster_hours = 24, cluster_min_usd = 250"],
     ],
   },
@@ -70,6 +71,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Why the rules changed",
     note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
     rows: [
+      ["20 Dec · Owners are told when a copied wallet leaves a bet we hold. On Monica Rambeau, Car sold in 14 pieces under $1,000 and aenews2 bought the other side, so neither showed as a sell. Message only: over 735 past bets, selling along made $474 more than holding in all but lost $687 in the last 60 days.", "exits.ts · checkExits()"],
       ["20 Dec (latest) · A buy made in the 5 minutes before a watcher's first look at a wallet (usually while it was restarting) is judged like a live one; before, it was stored silently and never auto-bought.", "watch.py · LATE_OK"],
       ["18 Dec · Car and eightpenguins are approve-only again: still pinged, Approve still buys, auto-buy skips them. Backtested under today's auto-buy rule ($75, 1 minute late, fees, held to the end), their 758 bets from 1 Jan to 13 Dec lost −$1,855 (−3.3% a bet), negative in both halves of the year, while the other hand-checked wallets made +21.5% Jun–Dec. Ando's call.", "autobuy.ts · NO_AUTO_BUY"],
       ["18 Dec · Auto-buy takes partial fills: it buys whatever is for sale at or under the price limit (ping + 5¢) and cancels the rest, instead of cancelling the whole buy when the full stake isn't there. Same limit and stakes, so a buy can only be smaller, never pricier.", "autobuy.py · buy() order_type FAK"],
