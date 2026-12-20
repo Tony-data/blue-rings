@@ -9,6 +9,7 @@ import { onNewPing } from "@/lib/signals/autobuy";
 import { sendPing } from "@/lib/signals/phone";
 import type { Reason } from "@/lib/signals/pings";
 import { autoResearch, researchPing } from "@/lib/signals/research";
+import { pendingNote } from "@/lib/signals/rulings";
 
 export const maxDuration = 300; // room for the research brief that runs after the response
 
@@ -105,8 +106,9 @@ export async function POST(request: Request) {
     if (now?.queued && tokenId) order = { ping_id: live, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), title: str(b.title, 500), outcome: str(b.outcome, 200), stake: now.queued };
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
       await sql`update sig_pings set eval_done = true where id = ${live}`;
+      const ruling = tokenId ? await pendingNote(tokenId).catch(() => null) : null;
       await sendPing({ id: live, kind: kind as "trade", grade: str(b.grade, 20), headline, body, url, reasons: why, hold, side },
-        { note, approvable: !!now && !now.why && !now.queued });
+        { note: [note, ruling].filter(Boolean).join("\n") || null, approvable: !!now && !now.why && !now.queued });
       await sql`update sig_pings set notified = true, auto_note = ${note} where id = ${live}`;
     });
   } else if (!id && kind === "trade" && side === "BUY") {

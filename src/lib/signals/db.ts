@@ -146,6 +146,20 @@ async function createTables(sql: ReturnType<typeof client>) {
       level int not null,
       at timestamptz not null default now(),
       primary key (token_id, wallet))`,
+    // Polymarket's warnings and rulings on markets we pinged, and how many disputes each held market has had (lib/signals/rulings.ts)
+    sql`create table if not exists sig_rulings (
+      id serial primary key,
+      question text not null,
+      kind text not null check (kind in ('warning', 'ruling')),
+      at timestamptz not null,
+      title text not null,
+      url text not null,
+      tokens text[] not null,
+      text text not null,
+      unique (question, at, kind))`,
+    sql`create table if not exists sig_disputes (
+      question text primary key,
+      n int not null)`,
     sql`create table if not exists sig_settings (
       key text primary key,
       value text not null)`,
