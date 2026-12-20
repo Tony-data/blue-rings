@@ -71,13 +71,15 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
 }
 
 /** The hand-checked wallets. Any other wallet is a trial wallet, chosen by the backtest's rules alone: a flat
- *  TRIAL_STAKE a ping (Ando and Tony, 16 Dec 2026). */
+ *  TRIAL_STAKE a ping (Ando and Tony, 16 Dec 2026).
+ *  $15 / $5 since 20 Dec 2026 (Ando; was $75 / $25): at $75 a $1,100 account falls under $300 within a year in about half
+ *  of simulated runs even if the edge is real, at $15 in 9% (pmt-research/survival). */
 export const VERIFIED = ["imnice", "mrworldwide", "aenews2", "seal7", "dromedaryy", "car", "eightpenguins"];
-export const TRIAL_STAKE = 25;
-export const VERIFIED_STAKE = 75;
+export const TRIAL_STAKE = 5;
+export const VERIFIED_STAKE = 15;
 
-/** Dollars per approved ping. Verified wallets: a flat $75 (Ando, 16 Dec 2026; was $37.50 outside 10-50¢, whose pings
- *  still made +3.8¢ / +11.8¢ per $1 in the Jun-Oct / Oct-Dec backtests). Stored on the order as sig_orders.stake,
+/** Dollars per approved ping. Flat at every price: pings outside 10-50¢ still made +3.8¢ / +11.8¢ per $1 in the
+ *  Jun-Oct / Oct-Dec backtests. Stored on the order as sig_orders.stake,
  *  which the buyer (alerts/autobuy.py) spends; its own stake() is only the fallback for an order without one. */
 export const isVerified = (wallets: string | null) =>
   (wallets ?? "").toLowerCase().split(",").some((w) => VERIFIED.includes(w.trim()));

@@ -9,9 +9,9 @@ import type { Watchers } from "@/app/api/signals/heartbeat/route";
 import { db, getSetting, setSetting } from "./db";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { TRIAL_STAKE, isVerified, stakeFor } from "./prices";
+import { VERIFIED, VERIFIED_STAKE, isVerified, stakeFor } from "./prices";
 
-/** Most auto-buys one outcome gets from verified wallets: at most 2 x $75 on one bet. */
+/** Most auto-buys one outcome gets from verified wallets: at most 2 full buys on one bet. */
 export const MAX_PER_OUTCOME = 2;
 
 export type AutoBuy = { on: boolean; cap: number }; // cap: dollars per rolling 24 hours, auto-buys only
@@ -54,12 +54,12 @@ export async function autoFills(ids: number[]): Promise<Record<number, number>> 
 export async function autoSpent(): Promise<number> {
   const sql = await db();
   const rows = (await sql`
-    select o.usd, o.stake, p.price from sig_orders o join sig_pings p on p.id = o.ping_id
+    select o.usd, o.stake from sig_orders o
     where o.via = 'auto' and o.created > now() - interval '1 day'
-      and (o.status <> 'failed' or o.error ilike '%check Polymarket%')`) as { usd: number | null; stake: number | null; price: number | null }[];
+      and (o.status <> 'failed' or o.error ilike '%check Polymarket%')`) as { usd: number | null; stake: number | null }[];
   // usd 0 = filled but "delayed" (amount not known yet): count the stake, like no amount at all. Orders from before
   // the stake column were all verified wallets'.
-  return rows.reduce((s, r) => s + (r.usd || r.stake || stakeFor(r.price, "imnice")), 0);
+  return rows.reduce((s, r) => s + (r.usd || r.stake || VERIFIED_STAKE), 0);
 }
 
 /** Is a computer with the Polymarket key checking in? (It buys queued orders within ~10 seconds.) */
@@ -90,10 +90,11 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   // verified buy (trial pings that bought first cost the five ~$1k in the wallet test). Approve still buys by hand.
   const verified = isVerified(wallets), room = verified ? MAX_PER_OUTCOME : 1;
   const sql0 = await db();
-  const held = (await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
+  // Trial buys are told apart by their wallet, not their stake: stakes change (20 Dec 2026: $25 -> $5).
+  const counts = (w: string | null) => !verified || isVerified(w);
+  const held = ((await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
     where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
-      and p2.token_id = (select token_id from sig_pings where id = ${pingId})
-      and (not ${verified}::boolean or coalesce(o.stake, 0) <> ${TRIAL_STAKE})`) as { wallets: string | null }[];
+      and p2.token_id = (select token_id from sig_pings where id = ${pingId})`) as { wallets: string | null }[]).filter((h) => counts(h.wallets));
   if (held.length >= room)
     return { why: null, queued: null, capped: false, manual: `Auto-buy already bought this outcome (${held.map((h) => h.wallets ?? "another ping").join(", ")})` };
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
@@ -104,14 +105,14 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
     sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
     sql`insert into sig_orders (ping_id, status, via, stake)
         select ${pingId}, 'queued', 'auto', ${stake}
-        where (select coalesce(sum(coalesce(nullif(o.usd, 0), o.stake, case when p.price between 0.1 and 0.5 then 75 else 37.5 end)), 0)
-               from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same sum as autoSpent(), stakeFor() in SQL
+        where (select coalesce(sum(coalesce(nullif(o.usd, 0), o.stake, ${VERIFIED_STAKE}::double precision)), 0)
+               from sig_orders o   -- the same sum as autoSpent()
                where o.via = 'auto' and o.created > now() - interval '1 day'
                  and (o.status <> 'failed' or o.error ilike '%check Polymarket%')) + ${stake} <= ${a.cap}
           and (select count(*) from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same outcome, raced
                where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%')
                  and p.token_id = (select token_id from sig_pings where id = ${pingId})
-                 and (not ${verified}::boolean or coalesce(o.stake, 0) <> ${TRIAL_STAKE})) < ${room}
+                 and (not ${verified}::boolean or exists (select 1 from unnest(string_to_array(lower(p.wallets), ',')) w where trim(w) = any(${VERIFIED})))) < ${room}
         on conflict do nothing returning ping_id`,
     // the owners' decision: the ping leaves Waiting (no Approve to buy it a second time by hand), done so the helper
     // doesn't open it either (round table #49)
@@ -122,9 +123,8 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   ])) as [unknown, { ping_id: number }[], unknown];
   if (rows.length) return { why: null, queued: stake, capped: false };
   const taken = (await sql`select 1 from sig_orders where ping_id = ${pingId}`).length > 0;
-  if (!taken && (await sql`select 1 from sig_orders o join sig_pings p on p.id = o.ping_id where o.via = 'auto'
-      and p.token_id = (select token_id from sig_pings where id = ${pingId})
-      and (not ${verified}::boolean or coalesce(o.stake, 0) <> ${TRIAL_STAKE})`).length >= room)
+  if (!taken && ((await sql`select p.wallets from sig_orders o join sig_pings p on p.id = o.ping_id where o.via = 'auto'
+      and p.token_id = (select token_id from sig_pings where id = ${pingId})`) as { wallets: string | null }[]).filter((h) => counts(h.wallets)).length >= room)
     return { why: null, queued: null, capped: false, manual: "Auto-buy already bought this outcome" };
   return { why: null, queued: null, capped: !taken }; // not queued: someone already approved it, or the cap filled up
 }
