@@ -1,5 +1,5 @@
 /**
- * Auto-buy. Approving a ping queues one buy (sig_orders.stake: $75 hand-checked, $25 trial) (sig_orders, one row per ping, whoever approved). Watcher heartbeats
+ * Auto-buy. Approving a ping queues one buy (stake: prices.ts stakeFor) (sig_orders, one row per ping, whoever approved). Watcher heartbeats
  * get the queue back; a watcher with the Polymarket key claims an order here ("sending") before it buys, so two
  * computers can never buy the same ping, then reports the fill ("filled") or why it didn't ("failed"). Both of you
  * get a Telegram note either way.
