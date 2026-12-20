@@ -189,5 +189,6 @@ export async function checkRulings(force = false) {
     }
     await setSetting("rulings_block", String(to));
   } else if ((await getSetting("rulings_block")) === null) await setSetting("rulings_block", String(head)); // first run: from here on
+  await setSetting("rulings_checked", String(Math.floor(Date.now() / 1000))); // shown on the Rulings page
   if (news.length) await telegramAll(news.join("\n\n"));
 }
