@@ -15,7 +15,7 @@ const get = (path: string) => getJson(`${API}/${path}`) as Promise<{ data?: neve
 export let lastError: string | null = null;
 
 export type Pos = {
-  token_id: string; title: string; outcome: string; current_price: number; current_size: number;
+  token_id: string; condition_id?: string; title: string; outcome: string; current_price: number; current_size: number;
   current_value: number; total_pnl: number; entry_fees_usdc: number | null;
   avg_price: number; status: string; slug: string | null; event_slug: string | null; total_cost_usdc: number | null;
   realized_pnl: number | null; total_size: number | null; last_event_at: number | null; first_entry_at: number | null;

@@ -139,6 +139,13 @@ async function createTables(sql: ReturnType<typeof client>) {
       message_id bigint not null,
       primary key (ping_id, user_id))`,
     sql`alter table sig_tg_messages add column if not exists closed boolean not null default false`, // buttons gone
+    // copied wallets that got out of a bet we hold, already told: 1 = half gone, 2 = nearly all (lib/signals/exits.ts)
+    sql`create table if not exists sig_exits (
+      token_id text not null,
+      wallet text not null,
+      level int not null,
+      at timestamptz not null default now(),
+      primary key (token_id, wallet))`,
     sql`create table if not exists sig_settings (
       key text primary key,
       value text not null)`,

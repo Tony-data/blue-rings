@@ -7,6 +7,7 @@ import { keyOwner } from "@/lib/signals/keys";
 import { maybeSendReport } from "@/lib/signals/report";
 import { snapshotPnl } from "@/lib/signals/account";
 import { sweep } from "@/lib/signals/autobuy";
+import { checkExits } from "@/lib/signals/exits";
 import { after } from "next/server";
 
 export type Heartbeat = {
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
   }
   after(() => maybeSendReport().catch((err) => console.error("daily report failed", err))); // 11pm Sydney
   after(() => sweep().catch((err) => console.error("auto-buy sweep failed", err))); // expire, drop, down/back alerts
+  after(() => checkExits().catch((err) => console.error("exit check failed", err))); // a wallet we copied got out
   after(() => snapshotPnl().catch((err) => console.error("P&L snapshot failed", err))); // hourly, for the board's curve
   // approved pings waiting to be bought: a watcher with the Polymarket key claims and buys them (api/signals/orders)
   const sql = await db();
