@@ -17,7 +17,10 @@ async function history(tokenId: string, start: number, end: number, nowS: number
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return [];
-    return ((await res.json()) as { data?: { timestamp: number; price: number }[] }).data ?? [];
+    // Every reply ends with one extra point (resolution_seconds 0) holding the price at the moment of asking, which is the
+    // final 0 or 1 once a market has settled (pmt-research leakaudit, 22 Dec 2026): keep only the regular points.
+    const data = ((await res.json()) as { data?: { timestamp: number; price: number; resolution_seconds?: number }[] }).data ?? [];
+    return data.filter((x) => x.resolution_seconds !== 0);
   } catch {
     return [];
   }
