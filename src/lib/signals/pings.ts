@@ -1,4 +1,5 @@
 /** Pings (wallet trades and fast moves) and each person's own decision on them. */
+import { accountValue } from "./account";
 import { ring } from "./bell";
 import { db } from "./db";
 import { positions } from "./positions";
@@ -33,7 +34,7 @@ export type Ping = {
   tokenId: string | null;
   conditionId: string | null;
   hold: string | null; // why it can't be approved; null = approvable
-  autoNote: string | null; // what auto-buy decided on arrival (ingest), e.g. "🤖 Auto-buying $75"
+  autoNote: string | null; // what auto-buy decided on arrival (ingest), e.g. "🤖 Auto-buying $35"
   saved: Delayed | null; // prices 1/5/15 min after the ping, once saved
   status: Status | null; // this person's decision
   decidedVia: string | null;
@@ -112,9 +113,8 @@ export async function decide(pingId: number, userId: number, status: Status, via
   if (rows.length === 1 && status === "approved" && via === "telegram") {
     // Telegram Approve = auto-buy: one buy per ping, whoever approves first; only approvable pings (buys, not held)
     // only an owner's approval spends the shared account's money (security review, Dec 2026)
-    const p = await pingById(pingId);
     await sql`insert into sig_orders (ping_id, status, stake)
-              select id, 'queued', ${stakeFor(p?.price ?? null, p?.wallets ?? null)} from sig_pings
+              select id, 'queued', ${stakeFor(await accountValue())} from sig_pings
               where id = ${pingId} and kind = 'trade' and side = 'BUY' and hold is null
                 and exists (select 1 from sig_users where id = ${userId} and is_admin)
               on conflict do nothing`;

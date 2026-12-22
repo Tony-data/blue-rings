@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/signals/auth";
 import { db, getSetting } from "@/lib/signals/db";
 import { listKeys } from "@/lib/signals/keys";
 import { DOWN_S, watchers } from "@/lib/signals/health";
+import { accountValue } from "@/lib/signals/account";
 import { autoBuy, autoSpent } from "@/lib/signals/autobuy";
 import { pushoverToken, telegramConfigured } from "@/lib/signals/phone";
 import { SettingsForms, type Failure, type Fills, type Person, type Speed } from "./forms";
@@ -59,7 +60,7 @@ async function Settings() {
     : null;
   const sweepRaw = user.isAdmin ? await getSetting("sweep") : null;
   const sweep = sweepRaw ? (JSON.parse(sweepRaw) as { at: number; error: string | null }) : null;
-  const auto = user.isAdmin ? { ...(await autoBuy()), spent: await autoSpent(), fills, failed, sweep, speed } : null;
+  const auto = user.isAdmin ? { ...(await autoBuy()), spent: await autoSpent(), worth: await accountValue(), fills, failed, sweep, speed } : null;
   const people = user.isAdmin
     ? ((await sql`select id, name, email, is_admin from sig_users order by id`) as Person[])
     : [];

@@ -5,13 +5,14 @@
  * older than the 15-minute window, fails orders no computer picked up, and says when something breaks or works again
  * (health.ts).
  */
+import { accountValue } from "./account";
 import { db, getSetting, setSetting } from "./db";
 import { DOWN_S, facts, tellFaults, watchers } from "./health";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { VERIFIED, VERIFIED_STAKE, isVerified, stakeFor } from "./prices";
+import { TOP_STAKE, VERIFIED, isVerified, stakeFor } from "./prices";
 
-/** Most auto-buys one outcome gets from verified wallets: at most 2 full buys on one bet. */
+/** Most auto-buys one outcome gets from verified wallets. */
 export const MAX_PER_OUTCOME = 2;
 
 export type AutoBuy = { on: boolean; cap: number; since?: number }; // cap: dollars per rolling 24 hours, auto-buys only; since: switched on
@@ -56,9 +57,8 @@ export async function autoSpent(): Promise<number> {
     select o.usd, o.stake from sig_orders o
     where o.via = 'auto' and o.created > now() - interval '1 day'
       and (o.status <> 'failed' or o.error ilike '%check Polymarket%')`) as { usd: number | null; stake: number | null }[];
-  // usd 0 = filled but "delayed" (amount not known yet): count the stake, like no amount at all. Orders from before
-  // the stake column were all verified wallets'.
-  return rows.reduce((s, r) => s + (r.usd || r.stake || VERIFIED_STAKE), 0);
+  // usd 0 = filled but "delayed" (amount not known yet): count the stake, like no amount at all.
+  return rows.reduce((s, r) => s + (r.usd || r.stake || TOP_STAKE), 0);
 }
 
 /** Is a computer with the Polymarket key checking in? (It buys queued orders within ~10 seconds.) */
@@ -88,20 +88,20 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
     Promise<{ why: string | null; queued: number | null; capped: boolean; manual?: string }> {
   const why = await whyNotNow(pingId, { fresh: true });
   if (why) return { why, queued: null, capped: false };
-  const a = await autoBuy();
+  const [a, account] = await Promise.all([autoBuy(), accountValue()]);
   if (!a.on) return { why: null, queued: null, capped: false };
   if (wallets && NO_AUTO_BUY.includes(wallets.trim().toLowerCase()))
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips ${wallets}` };
   if (price !== null && price >= AUTO_MAX_PRICE)
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
-  const stake = stakeFor(price, wallets);
+  const stake = stakeFor(account);
   // Auto-buys per outcome. A verified wallet's ping is bought unless two verified buys already hold that outcome:
   // a second of our wallets agreeing earned +18c / +34c per $1 in Jun-Oct / Oct-Dec backtests, so it is no longer
   // dropped (16 Dec 2026). A trial wallet's ping is bought only if nothing holds the outcome yet, and never blocks a
   // verified buy (trial pings that bought first cost the five ~$1k in the wallet test). Approve still buys by hand.
   const verified = isVerified(wallets), room = verified ? MAX_PER_OUTCOME : 1;
   const sql0 = await db();
-  // Trial buys are told apart by their wallet, not their stake: stakes change (20 Dec 2026: $25 -> $5 -> $25).
+  // Trial buys are told apart by their wallet, not their stake: that's the same for every wallet.
   const counts = (w: string | null) => !verified || isVerified(w);
   const held = ((await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
     where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
@@ -116,7 +116,7 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
     sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
     sql`insert into sig_orders (ping_id, status, via, stake, claim, sent)
         select ${pingId}, ${claim ? "sending" : "queued"}, 'auto', ${stake}, ${claim}::text, case when ${claim}::text is not null then now() end
-        where (select coalesce(sum(coalesce(nullif(o.usd, 0), o.stake, ${VERIFIED_STAKE}::double precision)), 0)
+        where (select coalesce(sum(coalesce(nullif(o.usd, 0), o.stake, ${TOP_STAKE}::double precision)), 0)
                from sig_orders o   -- the same sum as autoSpent()
                where o.via = 'auto' and o.created > now() - interval '1 day'
                  and (o.status <> 'failed' or o.error ilike '%check Polymarket%')) + ${stake} <= ${a.cap}
