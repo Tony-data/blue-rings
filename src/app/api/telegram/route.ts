@@ -3,10 +3,11 @@
  * the secret set at registration (Settings → Connect the bot); anything without it is ignored.
  */
 import { timingSafeEqual } from "node:crypto";
+import { accountValue } from "@/lib/signals/account";
 import { buyerLive } from "@/lib/signals/autobuy";
 import { db } from "@/lib/signals/db";
 import { sha256 } from "@/lib/signals/crypto";
-import { decide, pingById, whyNotNow } from "@/lib/signals/pings";
+import { decide, whyNotNow } from "@/lib/signals/pings";
 import { stakeFor } from "@/lib/signals/prices";
 import { markMessageDecided, telegram, telegramConfigured, webhookSecret } from "@/lib/signals/phone";
 
@@ -67,8 +68,7 @@ export async function POST(request: Request) {
       const first = await decide(Number(m[2]), user.id, status, "telegram");
       // only a watcher with the Polymarket key buys; say so plainly when none is live (orders expire after 15 min)
       const buyer = await buyerLive();
-      const pg = await pingById(Number(m[2]));
-      const stake = stakeFor(pg?.price ?? null, pg?.wallets ?? null);
+      const stake = stakeFor(await accountValue());
       const approved = !user.is_admin ? "Approved for you (only owners' approvals buy)"
         : prior
         ? `Approved: ${prior.via === "auto" ? "auto-buy" : "an earlier approval"} ${

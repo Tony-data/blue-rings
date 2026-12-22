@@ -77,23 +77,25 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
   }
 }
 
-/** The hand-checked wallets. Any other wallet is a trial wallet, chosen by the backtest's rules alone: a flat
- *  TRIAL_STAKE a ping (Ando and Tony, 16 Dec 2026).
- *  Cut to $15 / $5 for a few hours on 20 Dec 2026, then put back (Ando): stay here until cash really runs short. Known
- *  trade-off: at $75 a $1,100 account falls under $300 within a year in about half of simulated runs (pmt-research/survival). */
+/** The hand-checked wallets: auto-buy takes up to two of them on one outcome. Any other wallet is a trial wallet, chosen by
+ *  the backtest's rules alone, and only bought when nothing holds the outcome (autobuy.ts onNewPing). */
 export const VERIFIED = ["imnice", "mrworldwide", "aenews2", "seal7", "dromedaryy", "car", "eightpenguins"];
-export const TRIAL_STAKE = 25;
-export const VERIFIED_STAKE = 75;
-
-/** Dollars per approved ping. Flat at every price: pings outside 10-50¢ still made +3.8¢ / +11.8¢ per $1 in the
- *  Jun-Oct / Oct-Dec backtests. Stored on the order as sig_orders.stake,
- *  which the buyer (alerts/autobuy.py) spends; its own stake() is only the fallback for an order without one. */
 export const isVerified = (wallets: string | null) =>
   (wallets ?? "").toLowerCase().split(",").some((w) => VERIFIED.includes(w.trim()));
 
-export function stakeFor(price: number | null, wallets: string | null) {
-  if (!isVerified(wallets)) return TRIAL_STAKE;
-  return VERIFIED_STAKE;
+/** The most one bet costs, whichever wallet and price. The buyer holds the same maximum (alerts/autobuy.py MAX_STAKE): to
+ *  raise it, change both. */
+export const TOP_STAKE = 35;
+
+/**
+ * Dollars per bet, by what the account is worth (account.ts accountValue): a 17th of what it has over $300, in $5 steps, never
+ * under $5 or over TOP_STAKE. $35 from $853 up, $20 at $600, $5 at $400. Ando, 23 Dec 2026 (was $75 hand-checked, $25 trial).
+ * It doesn't earn more, it lasts: in 8,640 simulated years from $897 the account fell under $300 in 12% of them, against 50% at
+ * $75 / $25 (pmt-research/rederive/portfolio/main/cap35.py). null, not read for a day: $20. Stored on the order as
+ * sig_orders.stake, which the buyer spends.
+ */
+export function stakeFor(account: number | null) {
+  return account === null ? 20 : Math.min(TOP_STAKE, Math.max(5, Math.round((account - 300) / 17 / 5) * 5));
 }
 
 /**
@@ -101,9 +103,9 @@ export function stakeFor(price: number | null, wallets: string | null) {
  * which the Blue Rings Chrome extension (extension/ in Polymarket-Tools) reads to select the outcome and type the
  * amount; you click Buy. Without the market's slug the event page can't say which market, so no pre-fill.
  */
-export function orderUrl(url: string, outcome: string | null, live: Live | undefined, price: number | null, wallets: string | null) {
+export function orderUrl(url: string, outcome: string | null, live: Live | undefined, stake: number) {
   if (!live?.slug || !outcome || !/^https:\/\/polymarket\.com\/event\/[^/?#]+$/.test(url)) return url;
-  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${stakeFor(price, wallets)}`;
+  return `${url}/${live.slug}#bluerings=${encodeURIComponent(outcome)}:${stake}`;
 }
 
 /** Is a ping still worth acting on, and if not, why. Also what $1,000 bought at the ping (+1¢ cost) is worth now. */

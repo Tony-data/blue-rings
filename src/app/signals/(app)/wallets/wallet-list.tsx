@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 import type { Profile, WatchedWallet } from "@/lib/signals/wallets";
-import { TRIAL_STAKE, VERIFIED_STAKE, isVerified } from "@/lib/signals/prices";
+import { TOP_STAKE, isVerified } from "@/lib/signals/prices";
 import { addWalletAction, removeWalletAction, type FormState } from "../../actions";
 import { someone } from "../../someone";
 
@@ -58,11 +58,11 @@ export function WalletList({ wallets, owner }: { wallets: WatchedWallet[]; owner
       {wallets.length === 0 && (
         <p className="border-t border-line py-8 text-muted">No wallets yet. Your Mac adds its current list once it&apos;s connected.</p>
       )}
-      {/* the same list that sets the stake (prices.ts stakeFor), so each wallet sits where it's actually bought */}
+      {/* the same list auto-buy goes by (autobuy.ts onNewPing), so each wallet sits where it's actually bought */}
       <Group title="Hand-checked" wallets={wallets.filter((w) => isVerified(w.label))} owner={owner}
-        note={`Picked by Ando and Tony. Auto-bought at $${VERIFIED_STAKE} a ping, up to two of them on one outcome.`} />
+        note={`Picked by Ando and Tony. Auto-bought at $${TOP_STAKE} a ping (less when the account is small), up to two of them on one outcome.`} />
       <Group title="Trial" wallets={wallets.filter((w) => !isVerified(w.label))} owner={owner}
-        note={`Picked by Claude from the wallet search (and any wallet not hand-checked). Auto-bought at $${TRIAL_STAKE} a ping, only when nothing holds the outcome yet. Checked once a month on its whole record: one that falls below the average wallet is dropped.`} />
+        note={`Picked by Claude from the wallet search (and any wallet not hand-checked). Auto-bought at the same amount, but only when nothing holds the outcome yet. Checked once a month on its whole record: one that falls below the average wallet is dropped.`} />
     </div>
   );
 }

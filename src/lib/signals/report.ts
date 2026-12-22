@@ -8,9 +8,9 @@ import { db } from "./db";
 import { healthLine } from "./health";
 import { sendText, telegramConfigured } from "./phone";
 import { toPing, type Ping } from "./pings";
-import { copyPnl, COPY_USD, livePrices, stakeFor, TRIAL_STAKE, VERIFIED_STAKE } from "./prices";
+import { copyPnl, COPY_USD, livePrices, stakeFor } from "./prices";
 import { delayedPrices } from "./delayed";
-import { accountPositions, accountTrades, netPnl, pnlHistory } from "./account";
+import { accountPositions, accountTrades, accountValue, netPnl, pnlHistory } from "./account";
 
 const TZ = "Australia/Sydney";
 const HOUR = 23;
@@ -26,11 +26,10 @@ const pct = (pnl: number, stake: number) => (stake ? `${pnl < 0 ? "−" : "+"}${
 type Bet = { p: Ping; pnl: number; stake: number };
 
 /** What each ping would have made at auto-buy's stake, bought at the price 5 minutes after it (+1¢, fee). Too-new pings left out. */
-async function bets(pings: Ping[], nowS: number): Promise<Bet[]> {
+async function bets(pings: Ping[], nowS: number, stake: number): Promise<Bet[]> {
   const [{ prices }, delayed] = await Promise.all([livePrices(pings.map((p) => p.tokenId!)), delayedPrices(pings, nowS)]);
   return pings.flatMap((p): Bet[] => {
     const l = prices[p.tokenId!], px = delayed[p.id]?.[5];
-    const stake = stakeFor(p.price, p.wallets);
     return l && px !== undefined ? [{ p, pnl: (stake / COPY_USD) * copyPnl(px, l.price, l.fee), stake }] : [];
   });
 }
@@ -91,7 +90,7 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
   // a ping counts as bought when the account bought that outcome at or after the ping
   const today = pings.filter((x) => x.p.tradeTs > since);
   const notBought = today.filter((x) => !trades.some((t) => t.side === "BUY" && t.token_id === x.p.tokenId && t.timestamp >= x.p.tradeTs));
-  const missed = await bets(notBought.map((x) => x.p), nowS);
+  const worth = await accountValue(), stake = stakeFor(worth), missed = await bets(notBought.map((x) => x.p), nowS, stake);
   const approvedNotBought = notBought.filter((x) => x.approved);
   const best = [...missed].sort((a, b) => b.pnl - a.pnl).slice(0, 3).filter((b) => b.pnl > 0);
   const tooNew = notBought.length - missed.length;
@@ -106,12 +105,13 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
     `Blue Rings daily report: last 24 hours`,
     health,
     `Account (real, from Polymarket, fees included): all time ${usd(total)} · today ${usd(total - dayStart)}`,
+    `A bet is $${stake} now: ${worth === null ? "what the account is worth hasn't been read for a day" : `cash + open bets are worth $${worth.toFixed(0)}`}`,
     ...(n >= 20 ? [luckLine(n, put, made)] : []),
     ``,
     bought.length ? `Bought (${bought.length}):\n${bought.join("\n")}` : `Bought: nothing.`,
     ``,
     `Pings you could approve: ${today.length} · bought ${today.length - notBought.length}`,
-    line(`Not bought, at auto-buy's stake ($${VERIFIED_STAKE} hand-checked, $${TRIAL_STAKE} trial; price 5 min after, +1¢, fee)`, missed),
+    line(`Not bought, at $${stake} each (price 5 min after, +1¢, fee)`, missed),
     ...(best.length ? [`Biggest misses: ${best.map((b) => `${b.p.title ?? b.p.headline} ${usd(b.pnl)}`).join("; ")}`] : []),
     ...(tooNew > 0 ? [`${tooNew} ping${tooNew > 1 ? "s" : ""} too new to count yet.`] : []),
     ...(approvedNotBought.length

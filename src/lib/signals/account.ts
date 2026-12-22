@@ -63,6 +63,13 @@ export const accountPositions = cache(async (): Promise<Pos[]> => {
   }
 });
 
+/** What the account is worth, cash + open bets at today's prices: a bet's size follows it (prices.ts stakeFor). Saved by cash.ts
+ *  with the watchers' calls, every half hour at least. If it can't be read the last value stands for a day, then null. */
+export async function accountValue(): Promise<number | null> {
+  const v = JSON.parse((await getSetting("account_value")) ?? "null") as { at: number; usd: number } | null;
+  return v && Date.now() - v.at < 86_400_000 ? v.usd : null;
+}
+
 /** The account's own fills, newest first (maker and taker). */
 export const accountTrades = cache(async (): Promise<Trade[]> => {
   // ponytail: last 500 fills; page with next_cursor once a day ever has more

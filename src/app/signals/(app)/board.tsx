@@ -100,11 +100,12 @@ function matches(p: Seen, tab: Tab) {
 
 export type Research = { id: number; status: "working" | "done" | "failed"; take: string | null; line: string | null };
 
-export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account, bought, auto, autoFilled = {} }: {
+export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone, research, researchOn, account, stake, bought, auto, autoFilled = {} }: {
   pings: Ping[]; live: Record<string, Live>; delayed: Record<number, Delayed>;
   held: Record<string, Held>; read: string[]; nowS: number; name: string; phone: boolean;
   research: Record<string, Research>; researchOn: boolean;
   account?: React.ReactNode; // the trading account's P&L (server-rendered)
+  stake: number; // what a bet costs now (prices.ts stakeFor)
   auto?: { on: boolean; cap: number; spent: number } | null; // owners only: the "Buy without a tap" switch
   autoFilled?: Record<number, number>; // ping id -> price auto-buy really paid
   bought: Record<number, Bought> | null; // real Polymarket buys of each approved ping (null: couldn't read)
@@ -181,13 +182,13 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
             </button>
           ))}
         </div>
-        {shown.length === 0 ? <Empty>Nothing here.</Empty> : shown.map((p) => <Row key={p.id} p={p} autoPrice={autoFilled[p.id]} />)}
+        {shown.length === 0 ? <Empty>Nothing here.</Empty> : shown.map((p) => <Row key={p.id} p={p} autoPrice={autoFilled[p.id]} stake={stake} />)}
       </Section>
 
       <Section id="queue" index="02" eyebrow="Approved by you" title="Your queue">
         <div className="bg-blue p-6 text-white sm:p-8">
           {queue.length === 0 ? (
-            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and amount; you click Buy. Approve on Telegram to auto-buy: $75 for hand-checked wallets, $25 for trial wallets.</p>
+            <p className="text-white/80">Nothing approved yet. Approve here to open the order on Polymarket, pre-filled with the outcome and amount; you click Buy. Approve on Telegram to auto-buy the same amount, ${stake} now.</p>
           ) : (
             queue.map((p) => (
               <div key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-white/20 py-3 last:border-0">
@@ -226,7 +227,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-8 text-muted">{children}</p>;
 }
 
-function Row({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
+function Row({ p, autoPrice, stake }: { p: Seen; autoPrice?: number; stake: number }) {
   const v = VERDICT[p.grade ?? ""] ?? VERDICT.neutral;
   const thin = p.grade === "thin";
   const grey = thin || !!p.late || !!p.hold;
@@ -272,7 +273,7 @@ function Row({ p, autoPrice }: { p: Seen; autoPrice?: number }) {
           <form action={decideAction.bind(null, p.id, "approved")}>
             {/* opens the order, pre-filled by the extension, in the same click (a later window.open would be blocked) */}
             <button className="rounded-full bg-blue px-5 py-2 text-sm font-medium text-white hover:bg-blue-deep"
-              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live, p.price, p.wallets), "_blank", "noopener")}>Approve</button>
+              onClick={() => window.open(orderUrl(p.url, p.outcome, p.live, stake), "_blank", "noopener")}>Approve</button>
           </form>
           <form action={decideAction.bind(null, p.id, "skipped")}>
             <button className="rounded-full border border-line px-5 py-2 text-sm hover:border-ink">Skip</button>

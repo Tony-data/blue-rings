@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import type { User } from "@/lib/signals/auth";
 import type { Heartbeat } from "@/app/api/signals/heartbeat/route";
-import { TRIAL_STAKE, VERIFIED_STAKE, whyFailed } from "@/lib/signals/prices";
+import { stakeFor, TOP_STAKE, whyFailed } from "@/lib/signals/prices";
 import {
   changePasswordAction,
   createKeyAction,
@@ -53,7 +53,7 @@ export type Fills = { n: number; usd: number; over: number; auto: number };
 export type Failure = { id: number; at: number; via: string; error: string | null; wallets: string | null; outcome: string | null;
   title: string | null; url: string; price: number | null; waited: boolean | null; ask: number | null };
 export type Speed = { here: number | null; seen: number | null; placed: number | null; filled: number | null; n: number };
-type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: Failure[];
+type Auto = { on: boolean; cap: number; spent: number; worth: number | null; fills: Fills | null; failed: Failure[];
   sweep: { at: number; error: string | null } | null; speed: Speed | null } | null;
 const secs = (x: number | null) => (x === null ? "?" : `${x.toFixed(x < 10 ? 1 : 0)}s`);
 
@@ -214,8 +214,8 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
 
           <Block index="05 / Owner" title="Auto-buy">
             <p>
-              Telegram Approve always buys: ${VERIFIED_STAKE} for the hand-checked wallets, ${TRIAL_STAKE} for trial
-              wallets (everyone else). With this on, a ping that passes every Waiting check is bought the moment it arrives,
+              Every bet costs ${TOP_STAKE}, whichever wallet it copies, and less once cash + open bets are worth under about $850.
+              Telegram Approve always buys. With this on, a ping that passes every Waiting check is bought the moment it arrives,
               without a tap; its Telegram message says “🤖 Auto-buying”. At most two hand-checked wallets are auto-bought on one
               outcome; a trial wallet only if nothing holds it yet. The cap counts auto-buys over the last 24 hours; past it, pings wait for Approve.
             </p>
@@ -233,6 +233,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
             <Note s={ab} />
             {auto && (
               <p className="text-sm text-muted">
+                {`A bet is $${stakeFor(auto.worth)} now: ${auto.worth === null ? "what the account is worth hasn't been read for a day" : `the account is worth $${auto.worth.toFixed(0)}`}. `}
                 {auto.on ? `Auto-bought $${auto.spent.toFixed(2)} of $${auto.cap} in the last 24 hours. ` : ""}
                 {auto.fills?.n
                   ? `Real buys so far: ${auto.fills.n} (${auto.fills.auto} without a tap), $${auto.fills.usd.toFixed(2)} spent, ` +
