@@ -62,7 +62,7 @@ export function WalletList({ wallets, owner }: { wallets: WatchedWallet[]; owner
       <Group title="Hand-checked" wallets={wallets.filter((w) => isVerified(w.label))} owner={owner}
         note={`Picked by Ando and Tony. Auto-bought at $${VERIFIED_STAKE} a ping, up to two of them on one outcome.`} />
       <Group title="Trial" wallets={wallets.filter((w) => !isVerified(w.label))} owner={owner}
-        note={`Picked by Claude from the wallet search (and any wallet not hand-checked). Auto-bought at $${TRIAL_STAKE} a ping, only when nothing holds the outcome yet. Each stays on trial until about 30 settled buys at break-even or better.`} />
+        note={`Picked by Claude from the wallet search (and any wallet not hand-checked). Auto-bought at $${TRIAL_STAKE} a ping, only when nothing holds the outcome yet. Checked once a month on its whole record: one that falls below the average wallet is dropped.`} />
     </div>
   );
 }
