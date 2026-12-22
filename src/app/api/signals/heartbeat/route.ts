@@ -1,5 +1,6 @@
 /**
- * Is the Mac watcher alive? It POSTs here every 10 seconds (watcher key); signed-in pages GET it for the status badge.
+ * Are the watchers alive? Each POSTs here (watcher key) on the half hour, when a ping is coming and when the bell rings
+ * (lib/signals/bell.ts); signed-in pages GET it for the status badge.
  */
 import { currentUser } from "@/lib/signals/auth";
 import { db, getSetting, setSetting } from "@/lib/signals/db";
@@ -18,8 +19,9 @@ export type Heartbeat = {
   host: string | null; // which computer: Tony's Mac or Ando's backup PC
   autobuy?: boolean | null; // this computer has the Polymarket key, so it buys approved pings (null: too old to say)
   autobuyError?: string | null; // why its last auto-buy failed, if it did
+  feedError?: string | null; // its fast feed (Polygon) is deaf or down: pings still come, ~5 s later
 };
-/** The latest heartbeat from each watcher, by host; ones silent for a week are dropped. */
+/** The latest heartbeat from each watcher, by host (lib/signals/health.ts watchers()). */
 export type Watchers = Record<string, Heartbeat>;
 
 const text = (v: unknown, n: number) => (typeof v === "string" && v ? v.slice(0, n) : null);
@@ -45,14 +47,13 @@ export async function POST(request: Request) {
     host: text(b.host, 60),
     autobuy: typeof b.autobuy === "boolean" ? b.autobuy : null,
     autobuyError: text(b.autobuy_error, 200),
+    feedError: text(b.feed_error, 200),
   };
-  // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watchers" keeps each one
+  // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watcher:<host>" keeps each one, in
+  // its own row: they call in the same second, and one shared row lost one of the two
   await setSetting("heartbeat", JSON.stringify(beat));
-  const all: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
-  all[beat.host ?? "watcher"] = beat;
-  for (const [h, w] of Object.entries(all)) if (beat.at - w.at > 7 * 86_400) delete all[h];
-  await setSetting("watchers", JSON.stringify(all));
-  if (Array.isArray(b.open_orders)) { // the buyer reads the account's resting orders once a minute (needs its key)
+  await setSetting(`watcher:${beat.host ?? "watcher"}`, JSON.stringify(beat));
+  if (Array.isArray(b.open_orders)) { // the buyer sends the account's resting orders with its calls (needs its key)
     const orders = b.open_orders.slice(0, 50).flatMap((o: Record<string, unknown>) =>
       typeof o?.token_id === "string" && num(o.price) !== null && num(o.size) !== null
         ? [{ id: text(o.id, 100), token_id: o.token_id.slice(0, 100), side: text(o.side, 10), price: num(o.price),
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   // approved pings waiting to be bought: a watcher with the Polymarket key claims and buys them (api/signals/orders)
   const sql = await db();
   const orders = await sql`
-    select p.id as ping_id, p.token_id, p.price, p.last_fill, p.title, p.outcome, o.stake from sig_orders o join sig_pings p on p.id = o.ping_id
+    select p.id as ping_id, p.token_id, p.price, p.last_fill, p.waited, p.title, p.outcome, o.stake from sig_orders o join sig_pings p on p.id = o.ping_id
     where o.status = 'queued' and o.created > now() - interval '15 minutes' order by o.created limit 20`;
   // an owner pressed "Update & restart watcher": the Mac acts on a request newer than its own start
   return Response.json({ ok: true, restart: Number(await getSetting("restart_request")) || null, orders });

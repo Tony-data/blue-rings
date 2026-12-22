@@ -1,6 +1,7 @@
 "use server";
 
-import { saveAutoBuy } from "@/lib/signals/autobuy";
+import { autoBuy, saveAutoBuy } from "@/lib/signals/autobuy";
+import { ring } from "@/lib/signals/bell";
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -164,6 +165,7 @@ export async function restartWatcherAction(prev: FormState): Promise<FormState> 
   const user = await requireUser();
   if (!user.isAdmin) return { error: "Only an owner can do this.", tries: prev.tries + 1 };
   await setSetting("restart_request", String(Date.now() / 1000));
+  ring();
   refresh();
   return {
     error: null,
@@ -179,7 +181,8 @@ export async function autoBuyAction(prev: FormState, form: FormData): Promise<Fo
   const cap = Number(form.get("cap"));
   if (!Number.isFinite(cap) || cap < 0 || cap > 100_000) return { error: "The daily cap is a dollar amount.", tries: prev.tries + 1 };
   const on = form.get("on") === "on";
-  await saveAutoBuy({ on, cap });
+  const was = await autoBuy();
+  await saveAutoBuy({ on, cap, since: on && !was.on ? Date.now() / 1000 : was.since });
   refresh();
   return { error: null, message: on ? `On: up to $${cap} a day without a tap.` : "Off: only Telegram Approve buys.", tries: prev.tries };
 }

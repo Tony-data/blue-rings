@@ -51,8 +51,8 @@ function Block({ index, title, children }: { index: string; title: string; child
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
 export type Fills = { n: number; usd: number; over: number; auto: number };
 export type Failure = { id: number; at: number; via: string; error: string | null; wallets: string | null; outcome: string | null;
-  title: string | null; url: string; price: number | null; ask: number | null };
-export type Speed = { detect: number | null; pings: number; pickup: number | null; fill: number | null; total: number | null; n: number };
+  title: string | null; url: string; price: number | null; waited: boolean | null; ask: number | null };
+export type Speed = { here: number | null; seen: number | null; placed: number | null; filled: number | null; n: number };
 type Auto = { on: boolean; cap: number; spent: number; fills: Fills | null; failed: Failure[];
   sweep: { at: number; error: string | null } | null; speed: Speed | null } | null;
 const secs = (x: number | null) => (x === null ? "?" : `${x.toFixed(x < 10 ? 1 : 0)}s`);
@@ -251,7 +251,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                       <p className="text-muted">
                         {at(f.at)} · {f.wallets}{f.price === null ? "" : ` at ${(f.price * 100).toFixed(1)}¢`} · {f.via === "auto" ? "auto-buy" : "approved by tap"}
                       </p>
-                      <p>{whyFailed(f.error, f.price, f.ask)}</p>
+                      <p>{whyFailed(f.error, f.price, f.ask, f.waited)}</p>
                     </li>
                   ))}
                 </ul>
@@ -259,13 +259,9 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
             )}
             {auto?.speed && (
               <p className="text-sm text-muted">
-                {auto.speed.pings
-                  ? `Speed: pings reach the website a median ${secs(auto.speed.detect)} after the wallet's trade ` +
-                    `(${auto.speed.pings} in the last 24 hours). `
-                  : ""}
                 {auto.speed.n
-                  ? `Auto-buys fill a median ${secs(auto.speed.total)} after the trade (${auto.speed.n} buys): ` +
-                    `${secs(auto.speed.pickup)} for the buyer to pick it up, ${secs(auto.speed.fill)} for Polymarket to fill it.`
+                  ? `Speed, last ${auto.speed.n} auto-buys, medians after the wallet's trade: ping here ${secs(auto.speed.here)}, ` +
+                    `buyer saw the trade ${secs(auto.speed.seen)}, order sent ${secs(auto.speed.placed)}, fill reported ${secs(auto.speed.filled)}.`
                   : "No timed auto-buys yet."}
               </p>
             )}

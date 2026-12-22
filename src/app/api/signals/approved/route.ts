@@ -5,10 +5,18 @@
 import { keyOwner } from "@/lib/signals/keys";
 import { markDone, pendingApprovals } from "@/lib/signals/pings";
 
+// A helper from before the bell (lib/signals/bell.ts) asks every 10 s, and one of those kept the database awake all day.
+// So "nothing for you" is remembered per key until the bell rings or the half hour comes.
+const nothing = new Map<string, { rang: number; until: number }>();
+
 export async function GET(request: Request) {
+  const key = request.headers.get("authorization") ?? "", known = nothing.get(key);
+  const bell = (await fetch(new URL("/api/signals/bell", request.url), { cache: "no-store" }).then((r) => r.json()).catch(() => null)) as { rang: number } | null;
+  if (bell && known?.rang === bell.rang && Date.now() < known.until) return Response.json({ approvals: [] });
   const userId = await keyOwner(request, "helper");
   if (!userId) return Response.json({ error: "unauthorized" }, { status: 401 });
   const items = await pendingApprovals(userId);
+  if (bell && !items.length) nothing.set(key, { rang: bell.rang, until: (Math.floor(Date.now() / 1800_000) + 1) * 1800_000 });
   return Response.json({
     approvals: items.map((p) => ({
       ping_id: p.id,

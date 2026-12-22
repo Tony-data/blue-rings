@@ -4,7 +4,7 @@
  * fast moves at emergency priority, which rings through Do Not Disturb until acknowledged.
  */
 import { createHmac } from "node:crypto";
-import { db, getSetting } from "./db";
+import { db, getSetting, setSetting } from "./db";
 import type { Ping, Reason } from "./pings";
 
 const LABEL: Record<string, string> = {
@@ -60,7 +60,26 @@ export function buttons(pingId: number) {
   };
 }
 
-/** A plain message to everyone who linked Telegram (auto-buy notes). Failures are logged, never thrown. */
+/** One plain message to each chat, three tries. Telegram's refusals (bot blocked, token revoked) come back as ok: false,
+ *  not as an error, so they used to vanish. A message that reached nobody is remembered until one gets through: the
+ *  outside check (api/signals/alive) then says so by e-mail. Never throws. */
+export async function sendText(chats: (string | number)[], text: string) {
+  const errors = (await Promise.all(chats.map(async (chat_id) => {
+    let error = "";
+    for (const wait of [0, 2, 5]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait * 1000));
+      const r = await telegram("sendMessage", { chat_id, text: text.slice(0, 4000), link_preview_options: { is_disabled: true } })
+        .catch((err) => ({ ok: false, description: String(err) }));
+      if (r.ok) return null;
+      error = r.description ?? "refused";
+    }
+    return error;
+  }))).filter(Boolean);
+  if (errors.length) console.error("telegram send failed", errors);
+  await setSetting("phone_error", errors.length === chats.length ? JSON.stringify({ at: Date.now() / 1000, error: (errors[0] ?? "nobody has linked Telegram").slice(0, 200) }) : null)
+    .catch((err) => console.error("phone_error not saved", err));
+}
+
 /** A note about the account's money (fills, failed buys, auto-buy down): owners only, it's their account. */
 export async function telegramAll(text: string) {
   if (!(await telegramConfigured())) return;
@@ -68,9 +87,7 @@ export async function telegramAll(text: string) {
   const users = (await sql`select telegram_chat_id from sig_users where telegram_chat_id is not null and is_admin`) as {
     telegram_chat_id: string;
   }[];
-  await Promise.all(users.map((u) =>
-    telegram("sendMessage", { chat_id: u.telegram_chat_id, text: text.slice(0, 4000), link_preview_options: { is_disabled: true } })
-      .catch((err) => console.error("telegram send failed", err))));
+  await sendText(users.map((u) => u.telegram_chat_id), text);
 }
 
 /** Sends a new ping to everyone who linked a phone. Failures are logged, never thrown: the ping is stored either way. */

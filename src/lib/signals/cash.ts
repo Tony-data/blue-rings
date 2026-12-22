@@ -2,7 +2,7 @@
  *  $595 sat in shares already at 99.9¢, and nobody had been told. Cash is the account's dollars on Polygon (public). */
 import { ACCOUNT, accountPositions } from "./account";
 import { autoBuy } from "./autobuy";
-import { db, getSetting } from "./db";
+import { db, getSetting, setSetting } from "./db";
 import { telegramAll } from "./phone";
 import { VERIFIED_STAKE } from "./prices";
 import { rpc } from "./rulings";
@@ -23,13 +23,14 @@ export async function checkCash(force = false) {
   last = Date.now();
   if (!(await autoBuy()).on) return;
   const cash = await accountCash(), was = Number((await getSetting("cash_low")) ?? 0);
+  if (cash < VERIFIED_STAKE) await setSetting("broke_at", String(Date.now() / 1000)); // health.ts: no buys is no fault then, and the nightly report says so
   const level = cash < VERIFIED_STAKE ? 2 : cash < 2 * VERIFIED_STAKE ? Math.max(was, 1) : cash < 4 * VERIFIED_STAKE ? was : 0;
   if (level === was) return;
   const sql = await db();
   const won = await sql`insert into sig_settings values ('cash_low', ${String(level)})
     on conflict (key) do update set value = excluded.value where sig_settings.value <> excluded.value returning key`; // only one server tells
   if (!won.length || level < was) return;
-  const sure = (await accountPositions().catch(() => [])).filter((p) => p.status === "OPEN" && p.current_price >= 0.97 && p.current_value >= 1)
+  const sure = (await accountPositions().catch(() => [])).filter((p) => p.status !== "CLOSED" && p.current_price >= 0.97 && p.current_value >= 1)
     .sort((a, b) => b.current_value - a.current_value);
   await telegramAll([
     level === 2 ? `💵 Out of cash for auto-buy: $${cash.toFixed(0)} left, and a full buy is $${VERIFIED_STAKE}. Those will fail until there's more.`

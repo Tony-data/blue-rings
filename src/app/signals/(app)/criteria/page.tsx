@@ -37,12 +37,12 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     note: "Held pings show on the board but have no Approve button and don't buzz phones.",
     rows: [
       ["Only a wallet's first buy ping in each market (outcome) can be approved.", "watch.py · held()"],
-      ["Waiting shows only pings that pass every check when you look: first buy, over 10¢, ends within 30 days and not past its end, under 99¢, within 5¢ of the ping, under 15 minutes old (Results lose money past that), and the wallet still holds. A Telegram Approve not bought within 15 minutes (the Mac was off) is dropped. The rest move to Missed with the reason (Finished once the market is resolved or past its end), and tapping Approve on Telegram refuses them (\"Not bought: …\") instead of buying.", "prices.ts · notNow()"],
+      ["Waiting shows only pings that pass every check when you look: first buy, over 10¢, ends within 30 days and not past its end, under 99¢, within 5¢ of the ping, under 15 minutes old (Results lose money past that), and the wallet still holds. A Telegram Approve not bought within 15 minutes (the Mac was off) is dropped. The rest move to Missed with the reason (Finished once the market is resolved or past its end), and tapping Approve on Telegram refuses them (\"Not bought: …\") instead of buying. In a trade's first 5 minutes an auto-buy or a Telegram Approve skips the 5¢ check: Polymarket's price can still be from before the trade, and the buyer's own limit decides.", "prices.ts · notNow()"],
       ["Telegram shows Approve only on a buy that passes those checks when it arrives; others say why not. After 15 minutes an untapped message turns to \"Expired\". With Auto-buy on (Settings, owners), a passing buy is bought on arrival without a tap, up to the daily cap.", "autobuy.ts · onNewPing(), sweep()"],
       ["Held: Adding to position, the same wallet buying more of an outcome it already pinged.", "watch.py · held()"],
       ["Held: Longshot, a buy at 10¢ or less.", "rules.py · longshot = 0.10"],
       ["\"N wallets agree\" pings buzz phones but can't be approved: same bet as the earlier pings.", "watch.py · CLUSTER_HOLD"],
-      ["Held: Crypto or sports market (Polymarket's crypto, sports or esports tags). Unreadable tags: kept.", "rules.py · skip_tags = ('crypto', 'sports', 'esports')"],
+      ["Held: Crypto or sports market (Polymarket's crypto, sports or esports tags, on the event or the market itself, or a market it marks as a game). Checked again here before a buy.", "rules.py · skip_tags = ('crypto', 'sports', 'esports')"],
       ["Held: Market ends more than 30 days after the trade. No end date: kept.", "rules.py · max_days_to_end = 30"],
     ],
   },
@@ -65,7 +65,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Approving",
     rows: [
       ["Approve or Skip on Telegram or here. Each person decides only for themselves.", ""],
-      ["Approve puts it in your queue; your own computer's helper opens the market on Polymarket. Nothing places trades.", ""],
+      ["An owner's Approve on Telegram buys on the shared account, at most 5¢ over the ping (3¢ when the wallet waited with a bid). Approve here opens the filled-in order in your browser, and anyone else's Telegram Approve has their own helper open the market: those place nothing by themselves.", "pings.ts · decide()"],
     ],
   },
   {
@@ -73,6 +73,8 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Why the rules changed",
     note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
     rows: [
+      ["23 Dec · Auto-buy pays at most 3¢ over the ping, not 5¢, when the wallet waited with a bid that somebody sold into. When a wallet takes the offer, the market stands 2 to 4¢ higher an hour and a day later. When its waiting bid is sold into, the market stays where it bought, and the shares 3 to 5¢ over that lost 9 to 15% in four different counts. About one waiting ping in six is touched: expect some $5 to $10 per 60 days. It only ever lowers what we pay.", "autobuy.py · MAX_OVER_WAITED"],
+      ["23 Dec · Crypto and sports are checked again here before a buy, from the market's own tags. When the watcher couldn't read an event's category it let the ping through: three in nine days (two Bitcoin pings, one football match). None was bought. The rule itself is the same.", "prices.ts · notNow(); watch.py · sport_fn()"],
       ["20 Dec (evening) · Bets are back to $75 for the hand-checked wallets and $25 for trial ones, a few hours after the cut below. Ando's call: the cash shortage came from one large hand bet, so the stakes stay until the account really runs short. The risk in the line below still applies.", "prices.ts · VERIFIED_STAKE, TRIAL_STAKE"],
       ["20 Dec · Bets cut to $15 for the hand-checked wallets and $5 for trial ones (were $75 and $25). Our honest edge is about 6¢ per $1, not 12¢, and at $75 an account of $1,100 drops under $300 within a year in about half of simulated runs, even with that edge. At $15 it does in 9%. The typical result after a year is slightly better; the rare very good years are smaller.", "prices.ts · VERIFIED_STAKE, TRIAL_STAKE"],
       ["20 Dec · Owners are told when a copied wallet leaves a bet we hold. On Monica Rambeau, Car sold in 14 pieces under $1,000 and aenews2 bought the other side, so neither showed as a sell. Message only: over 735 past bets, selling along made $474 more than holding in all but lost $687 in the last 60 days.", "exits.ts · checkExits()"],
