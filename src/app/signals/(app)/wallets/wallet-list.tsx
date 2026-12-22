@@ -5,6 +5,7 @@ import { useActionState, useEffect } from "react";
 import type { Profile, WatchedWallet } from "@/lib/signals/wallets";
 import { TRIAL_STAKE, VERIFIED_STAKE, isVerified } from "@/lib/signals/prices";
 import { addWalletAction, removeWalletAction, type FormState } from "../../actions";
+import { someone } from "../../someone";
 
 const initial: FormState = { error: null, tries: 0 };
 
@@ -24,7 +25,7 @@ export function WalletList({ wallets, owner }: { wallets: WatchedWallet[]; owner
   const [state, run, pending] = useActionState(addWalletAction, initial);
   const waiting = wallets.some((w) => w.state === "pending");
   useEffect(() => {
-    const id = setInterval(() => !document.hidden && router.refresh(), waiting ? 5_000 : 60_000);
+    const id = setInterval(() => someone() && router.refresh(), waiting ? 5_000 : 60_000);
     return () => clearInterval(id);
   }, [router, waiting]);
   const active = wallets.filter((w) => w.state === "active");

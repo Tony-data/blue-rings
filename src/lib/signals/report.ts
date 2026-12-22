@@ -1,11 +1,12 @@
 /**
  * Server only: the 11pm (Sydney) Telegram report. What the trading account really bought in the last 24 hours and its
  * real P&L (Polymarket's own data, fees included), what the approvable pings it didn't buy would have made at auto-buy's stake,
- * and any mismatch between approvals and real buys. Sent once a day, by whichever watcher's heartbeat first lands
- * after 11pm.
+ * and any mismatch between approvals and real buys. Its first line says whether everything works (health.ts). Sent once
+ * a day, by whichever watcher's heartbeat first lands after 11pm, or in the morning if none was on that night.
  */
 import { db } from "./db";
-import { telegram, telegramConfigured } from "./phone";
+import { healthLine } from "./health";
+import { sendText, telegramConfigured } from "./phone";
 import { toPing, type Ping } from "./pings";
 import { copyPnl, COPY_USD, livePrices, stakeFor, TRIAL_STAKE, VERIFIED_STAKE } from "./prices";
 import { delayedPrices } from "./delayed";
@@ -39,6 +40,17 @@ function line(label: string, bs: Bet[]) {
   return `${label}: ${bs.length} bets, $${stake.toFixed(0)} → ${usd(pnl)} (${pct(pnl, stake)})`;
 }
 
+/** All auto-buys so far, and how far luck alone moves such a total: results scatter by about 1.7 per $1 of one buy, buys on
+ *  one event counted together (669 rebuilt buys, Jun-Dec 2026). Never says "normal": "worse than luck explains" starts at
+ *  -$992 after 20 buys and -$2,071 after 100, more than the whole account ($891, 23 Dec 2026), so an account losing its
+ *  money would have read "normal luck" to the end. */
+export function luckLine(n: number, put: number, made: number): string {
+  const swing = (1.7 * put) / Math.sqrt(n);
+  return `Auto-buys so far: ${n}, $${put.toFixed(0)} in, ${usd(made)} (${pct(made, put)}). ` +
+    (made < 0.045 * put - 2.33 * swing ? "Worse than luck explains 99 times in 100: look at the rules." // plan: +4.5c per $1
+      : `Luck alone moves this by about $${swing.toFixed(0)} either way, sometimes twice that.`);
+}
+
 export async function reportText(nowS = Date.now() / 1000): Promise<{ text: string; total: number | null }> {
   const sql = await db();
   const since = nowS - DAY_S;
@@ -53,8 +65,9 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
   const [trades, positions, { dayStart }] = await Promise.all([
     accountTrades().catch(() => null), accountPositions().catch(() => null), pnlHistory(),
   ]);
+  const health = await healthLine().catch((err) => `⚠️ The health check itself failed: ${String(err).slice(0, 200)}`);
   if (!trades || !positions) {
-    return { text: "Blue Rings daily report: Polymarket couldn't be read tonight, so there's no account summary.", total: null };
+    return { text: `Blue Rings daily report\n${health}\nPolymarket couldn't be read tonight, so there's no account summary.`, total: null };
   }
 
   // the account's real buys in the last 24 hours, one line per outcome
@@ -83,10 +96,17 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
   const best = [...missed].sort((a, b) => b.pnl - a.pnl).slice(0, 3).filter((b) => b.pnl > 0);
   const tooNew = notBought.length - missed.length;
   const total = positions.reduce((s, p) => s + netPnl(p), 0);
+  const autos = (await sql`select p.token_id, count(*)::int as n, sum(coalesce(nullif(o.usd, 0), o.stake))::float as usd
+    from sig_orders o join sig_pings p on p.id = o.ping_id where o.via = 'auto' and o.status = 'filled' group by 1`.catch(() => [])) as
+    { token_id: string; n: number; usd: number }[]; // an extra: the report goes out without it
+  const n = autos.reduce((s, a) => s + a.n, 0), put = autos.reduce((s, a) => s + a.usd, 0);
+  const made = positions.filter((p) => autos.some((a) => a.token_id === p.token_id)).reduce((s, p) => s + netPnl(p), 0);
 
   const text = [
     `Blue Rings daily report: last 24 hours`,
+    health,
     `Account (real, from Polymarket, fees included): all time ${usd(total)} · today ${usd(total - dayStart)}`,
+    ...(n >= 20 ? [luckLine(n, put, made)] : []),
     ``,
     bought.length ? `Bought (${bought.length}):\n${bought.join("\n")}` : `Bought: nothing.`,
     ``,
@@ -102,16 +122,20 @@ export async function reportText(nowS = Date.now() / 1000): Promise<{ text: stri
   return { text, total };
 }
 
-/** Called on every watcher heartbeat: sends today's report once, at or after 11pm Sydney time. */
+/** The Sydney day whose 11pm was the last to pass. */
+export const reportDue = (now: Date) => sydney(new Date(now.getTime() - HOUR * 3600_000)).day; // an hour off on the two clock-change days
+
+let done = ""; // the last day this server instance knows is sent: saves a query on almost every heartbeat
+
+/** Called on every watcher heartbeat: sends the last 11pm's report once. */
 export async function maybeSendReport(now = new Date()) {
-  const { day, hour } = sydney(now);
-  // ponytail: no watcher heartbeat between 11pm and midnight = no report that day; add a Vercel cron if that bites
-  if (hour < HOUR || !(await telegramConfigured())) return;
+  const day = reportDue(now);
+  if (day === done || !(await telegramConfigured())) return;
   const sql = await db();
-  if ((await sql`select 1 from sig_settings where key = 'report_day' and value = ${day}`).length) return; // sent today
+  if ((await sql`select 1 from sig_settings where key = 'report_day' and value = ${day}`).length) { done = day; return; } // sent
   // build it before claiming the day: a failure (Polymarket down, a bad query) leaves the day unclaimed, so the next
   // heartbeat tries again instead of the report silently never going out
-  // ponytail: a report that keeps failing is retried every heartbeat until midnight; add backoff if that ever costs
+  // ponytail: a report that keeps failing is retried every heartbeat; add backoff if that ever costs
   const { text } = await reportText(now.getTime() / 1000);
   const claimed = await sql`
     insert into sig_settings values ('report_day', ${day})
@@ -121,10 +145,7 @@ export async function maybeSendReport(now = new Date()) {
   const users = (await sql`select telegram_chat_id from sig_users where telegram_chat_id is not null`) as {
     telegram_chat_id: string;
   }[];
-  await Promise.all(users.map((u) =>
-    telegram("sendMessage", { chat_id: u.telegram_chat_id, text, link_preview_options: { is_disabled: true } }).catch(
-      (err) => console.error("report send failed", err),
-    )));
+  await sendText(users.map((u) => u.telegram_chat_id), text);
 }
 
 // self-check of the Sydney clock: npx tsx src/lib/signals/report.ts
@@ -133,5 +154,7 @@ if (process.argv[1]?.endsWith("report.ts")) {
   console.assert(s.day === "2026-12-14" && s.hour === 23, JSON.stringify(s));
   const w = sydney(new Date("2026-07-14T13:30:00Z")); // 11:30pm AEST (UTC+10)
   console.assert(w.day === "2026-07-14" && w.hour === 23, JSON.stringify(w));
+  console.assert(reportDue(new Date("2026-12-14T11:59:00Z")) === "2026-12-13" && reportDue(new Date("2026-12-14T12:01:00Z")) === "2026-12-14");
+  console.assert(luckLine(100, 5900, -1800).includes("about $1003 either way") && luckLine(100, 5900, -2200).includes("look at the rules"), luckLine(100, 5900, -1800));
   console.log("report self-check done");
 }

@@ -2,11 +2,11 @@
  * Fully automatic buying, and keeping Telegram tidy. A new buy ping that passes every Waiting check (whyNotNow) is
  * queued for the watcher with the Polymarket key straight away when an owner has switched auto-buy on, up to a daily
  * cap; nobody has to tap. sweep() runs from watcher heartbeats about once a minute: it expires Telegram messages
- * older than the 15-minute window, fails orders no computer picked up, and says when the buying computer goes
- * offline or comes back.
+ * older than the 15-minute window, fails orders no computer picked up, and says when something breaks or works again
+ * (health.ts).
  */
-import type { Watchers } from "@/app/api/signals/heartbeat/route";
 import { db, getSetting, setSetting } from "./db";
+import { DOWN_S, facts, tellFaults, watchers } from "./health";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
 import { VERIFIED, VERIFIED_STAKE, isVerified, stakeFor } from "./prices";
@@ -14,7 +14,7 @@ import { VERIFIED, VERIFIED_STAKE, isVerified, stakeFor } from "./prices";
 /** Most auto-buys one outcome gets from verified wallets: at most 2 full buys on one bet. */
 export const MAX_PER_OUTCOME = 2;
 
-export type AutoBuy = { on: boolean; cap: number }; // cap: dollars per rolling 24 hours, auto-buys only
+export type AutoBuy = { on: boolean; cap: number; since?: number }; // cap: dollars per rolling 24 hours, auto-buys only; since: switched on
 // $1,000: in 6 months of backtested auto-buys the busiest day spent $938 (51 days passed $300, which cut recent profit
 // from +$4,939 to +$759), so it only stops a runaway bug (signals-quant, 16 Dec 2026)
 const DEFAULT: AutoBuy = { on: false, cap: 1000 };
@@ -27,7 +27,6 @@ export const NO_AUTO_BUY = ["car", "eightpenguins"];
  *  wallets we don't follow, -3.7% Oct-Dec vs +8.3%). They still ping and Approve still buys them. */
 export const AUTO_MAX_PRICE = 0.9;
 const WINDOW_S = 15 * 60; // same as MAX_AGE_S in prices.ts: a ping older than this is nothing to act on
-const DOWN_S = 5 * 60;
 
 export async function autoBuy(): Promise<AutoBuy> {
   const raw = await getSetting("auto_buy");
@@ -63,17 +62,29 @@ export async function autoSpent(): Promise<number> {
 }
 
 /** Is a computer with the Polymarket key checking in? (It buys queued orders within ~10 seconds.) */
-export async function buyerLive(withinS = 120): Promise<boolean> {
-  const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
-  return Object.values(watchers).some((w) => w.autobuy && Date.now() / 1000 - w.at < withinS);
+export async function buyerLive(): Promise<boolean> {
+  return Object.values(await watchers()).some((w) => w.autobuy && Date.now() / 1000 - w.at < DOWN_S);
+}
+
+/**
+ * Give an order to one buyer: true if it now belongs to `claim`, a code the buyer makes up for one attempt. If our answer
+ * got lost it asks again with the same code and still has the order; anyone else's code (or none) is refused.
+ */
+export async function claimOrder(pingId: number, claim: string | null): Promise<boolean> {
+  const sql = await db();
+  const won = await sql`update sig_orders set status = 'sending', updated = now(), sent = coalesce(sent, now()), claim = ${claim}
+                        where ping_id = ${pingId} and (status = 'queued' or (status = 'sending' and claim = ${claim}))
+                        returning ping_id`;
+  return won.length === 1;
 }
 
 /**
  * For a ping the website just stored: can it be approved right now, and if auto-buy is on, queue it.
  * `why`: the reason it can't be approved (no buttons on Telegram), or null. `queued`: the stake auto-buy queued.
  * `capped`: it passed but the daily cap is used up, so it waits for a tap.
+ * `claim`: the code of a watcher that can buy (ingest): its order is stored as already claimed, so no one else gets it.
  */
-export async function onNewPing(pingId: number, price: number | null, wallets: string | null = null):
+export async function onNewPing(pingId: number, price: number | null, wallets: string | null = null, claim: string | null = null):
     Promise<{ why: string | null; queued: number | null; capped: boolean; manual?: string }> {
   const why = await whyNotNow(pingId, { fresh: true });
   if (why) return { why, queued: null, capped: false };
@@ -103,8 +114,8 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   const sql = await db();
   const [, rows] = (await sql.transaction([
     sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
-    sql`insert into sig_orders (ping_id, status, via, stake)
-        select ${pingId}, 'queued', 'auto', ${stake}
+    sql`insert into sig_orders (ping_id, status, via, stake, claim, sent)
+        select ${pingId}, ${claim ? "sending" : "queued"}, 'auto', ${stake}, ${claim}::text, case when ${claim}::text is not null then now() end
         where (select coalesce(sum(coalesce(nullif(o.usd, 0), o.stake, ${VERIFIED_STAKE}::double precision)), 0)
                from sig_orders o   -- the same sum as autoSpent()
                where o.via = 'auto' and o.created > now() - interval '1 day'
@@ -179,52 +190,6 @@ async function sweepOnce() {
     await telegramAll(`⚠️ Not sure ${p.outcome ?? "?"} · ${p.title ?? ""} was bought: the buying computer took the order 10+ minutes ago ` +
       `and never reported back. Check Polymarket before counting on it.\n${p.url}`);
 
-  // 3. The buying computer went quiet, or came back. Only once a watcher has ever said it buys.
-  const watchers: Watchers = JSON.parse((await getSetting("watchers")) ?? "{}");
-  await watchChecks(watchers);
-  const buyers = Object.values(watchers).filter((w) => w.autobuy);
-  if (!buyers.length) return;
-  const down = !buyers.some((w) => Date.now() / 1000 - w.at < DOWN_S);
-  if ((await getSetting("autobuy_down")) === null) return setSetting("autobuy_down", down ? "1" : "0"); // first run: no news
-  const flipped = await sql`
-    insert into sig_settings values ('autobuy_down', ${down ? "1" : "0"})
-    on conflict (key) do update set value = excluded.value where sig_settings.value <> excluded.value
-    returning key`; // atomic: only one heartbeat sends the alert
-  if (!flipped.length) return;
-  const last = buyers.sort((x, y) => y.at - x.at)[0];
-  const when = new Date(last.at * 1000).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" });
-  await telegramAll(down
-    ? `🔴 Auto-buy is down: ${last.host ?? "the buying computer"} hasn't checked in since ${when}. Approvals and auto-buys won't go through until it's back.`
-    : `🟢 Auto-buy is back: ${last.host ?? "the buying computer"} is checking in again.`);
-}
-
-/** Seconds without a finished wallet check, on every watcher still heartbeating, before saying pings have stopped. */
-export const STALE_S = 120;
-
-/** Is any heartbeating watcher still checking the wallets? A watcher can keep sending heartbeats while its checks fail
- *  or hang (Polymarket refusing, a stuck loop): the "down" alert stays quiet and nothing pings. Each beat says how long
- *  ago that watcher last finished a check (`ago`, at the beat). null: no watcher is heartbeating (the down alert covers it). */
-export function checksStale(watchers: Watchers, now = Date.now() / 1000): boolean | null {
-  const live = Object.values(watchers).filter((w) => now - w.at < DOWN_S);
-  if (!live.length) return null;
-  return !live.some((w) => w.ago !== null
-    ? w.ago + (now - w.at) < STALE_S
-    : w.started !== null && now - w.started < STALE_S); // just started: its first check is still running
-}
-
-async function watchChecks(watchers: Watchers) {
-  const stale = checksStale(watchers);
-  if (stale === null) return;
-  if ((await getSetting("checks_stale")) === null) return setSetting("checks_stale", stale ? "1" : "0"); // first run: no news
-  const sql = await db();
-  const flipped = await sql`
-    insert into sig_settings values ('checks_stale', ${stale ? "1" : "0"})
-    on conflict (key) do update set value = excluded.value where sig_settings.value <> excluded.value
-    returning key`; // atomic: only one heartbeat sends the alert
-  if (!flipped.length) return;
-  const errors = [...new Set(Object.values(watchers).map((w) => w.error).filter(Boolean))].join("; ");
-  await telegramAll(stale
-    ? `🔴 No pings are coming: the watchers are on but none has checked the wallets for ${STALE_S / 60}+ minutes` +
-      (errors ? ` (${errors})` : "") + ". Restart the watcher from Settings."
-    : "🟢 Wallet checks are running again: pings are back.");
+  // 3. Anything that has to work and doesn't: the buying computer, the wallet checks, the feeds, the account.
+  await tellFaults(await facts());
 }

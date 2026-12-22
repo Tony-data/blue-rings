@@ -1,4 +1,5 @@
 /** Pings (wallet trades and fast moves) and each person's own decision on them. */
+import { ring } from "./bell";
 import { db } from "./db";
 import { positions } from "./positions";
 import { assess, livePrices, notNow, stakeFor, type Delayed } from "./prices";
@@ -117,6 +118,7 @@ export async function decide(pingId: number, userId: number, status: Status, via
               where id = ${pingId} and kind = 'trade' and side = 'BUY' and hold is null
                 and exists (select 1 from sig_users where id = ${userId} and is_admin)
               on conflict do nothing`;
+    ring(); // the buying computer, and this person's helper
   }
   if (rows.length === 1 && status === "approved" && via === "website") {
     // website Approve opens the pre-filled order in that browser: the helper mustn't open it again
@@ -160,5 +162,9 @@ export async function whyNotNow(pingId: number, { fresh = false } = {}): Promise
     fresh ? { held: {} as Awaited<ReturnType<typeof positions>>["held"], read: [] as string[] } : positions(p.wallets ? [p.wallets] : [])]);
   const live = prices[p.tokenId];
   const holds = held[`${p.wallets}|${p.tokenId}`] ?? (p.wallets && read.includes(p.wallets) ? null : undefined);
-  return notNow({ ...p, ...assess(p, live, asOf), nowS: asOf, nthWallet: n, live, holds });
+  // In a trade's first 5 minutes this price can be older than the trade: 4 s after a move Gamma still shows the old price 2 times
+  // in 3, after 2 minutes 1 in 4, and its answers are kept for 5 minutes (23 Dec 2026). It can't say "too late" yet; the buyer's
+  // limit decides on the real order book.
+  const seen = live && asOf - p.tradeTs < 300 ? { ...live, price: Math.min(live.price, p.price ?? live.price) } : live;
+  return notNow({ ...p, ...assess(p, seen, asOf), nowS: asOf, nthWallet: n, live, holds });
 }

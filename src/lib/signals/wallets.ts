@@ -2,6 +2,7 @@
  * The shared list of watched wallets. People add a username, profile link or address here; the Mac watcher looks it
  * up (it has the Polymarket tools), fills in the wallet and its stats, and watches every active one.
  */
+import { ring } from "./bell";
 import { db, getSetting, setSetting } from "./db";
 
 export const WALLET = /^0x[0-9a-f]{40}$/;
@@ -54,12 +55,14 @@ export async function addWallet(query: string, by: string): Promise<string | nul
   }
   await sql`delete from sig_wallets where state = 'failed' and lower(query) = lower(${q})`;
   await sql`insert into sig_wallets (query, state, added_by) values (${q}, 'pending', ${by})`;
+  ring(); // a watcher looks it up
   return null;
 }
 
 export async function removeWallet(id: number) {
   const sql = await db();
   await sql`delete from sig_wallets where id = ${id}`;
+  ring();
 }
 
 /** Only the numbers the page shows, so a bad payload can't put anything else in the table. */
@@ -99,7 +102,8 @@ export async function upsert(wallet: string, label: string, profile: Profile | n
   await sql`
     insert into sig_wallets (query, wallet, label, state, profile, added_by)
     values (${wallet}, ${wallet}, ${label}, 'active', ${profile ? JSON.stringify(profile) : null}, ${by})
-    on conflict (wallet) do update set label = excluded.label, state = 'active', error = null,
+    on conflict (wallet) do update set state = 'active', error = null, -- the label stays: stakes and "never auto-buy" go by it
+      label = coalesce(sig_wallets.label, excluded.label),
       profile = coalesce(excluded.profile, sig_wallets.profile), updated = now()`;
 }
 
@@ -132,4 +136,5 @@ export async function updateProfiles(list: { wallet: string; profile: Profile }[
 export async function removeByWallet(wallet: string) {
   const sql = await db();
   await sql`delete from sig_wallets where wallet = ${wallet}`;
+  ring();
 }

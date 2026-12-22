@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/signals/auth";
 import { db, getSetting } from "@/lib/signals/db";
 import { listKeys } from "@/lib/signals/keys";
-import type { Watchers } from "@/app/api/signals/heartbeat/route";
+import { DOWN_S, watchers } from "@/lib/signals/health";
 import { autoBuy, autoSpent } from "@/lib/signals/autobuy";
 import { pushoverToken, telegramConfigured } from "@/lib/signals/phone";
 import { SettingsForms, type Failure, type Fills, type Person, type Speed } from "./forms";
@@ -15,17 +15,16 @@ export default function SettingsPage() {
   );
 }
 
-/** A watcher that checked in within the last minute. Outside render, where reading the clock is fine. */
+/** A watcher that checked in lately (they call every half hour at least). Outside render, where reading the clock is fine. */
 function isLive(at: number) {
-  return Date.now() / 1000 - at < 60;
+  return Date.now() / 1000 - at < DOWN_S;
 }
 
 async function Settings() {
   const user = await requireUser();
   const keys = await listKeys(user.id);
-  const all = user.isAdmin ? await getSetting("watchers") : null;
   const watcher = user.isAdmin
-    ? { beats: Object.values(all ? (JSON.parse(all) as Watchers) : {}).sort((a, b) => b.at - a.at)
+    ? { beats: Object.values(await watchers()).sort((a, b) => b.at - a.at)
         .map((b) => ({ ...b, live: isLive(b.at) })),
         requested: Number(await getSetting("restart_request")) || null }
     : null;
@@ -41,23 +40,22 @@ async function Settings() {
   // every buy that didn't go through, newest first, with the buyer's own reason
   const failed = user.isAdmin
     ? ((await sql`select o.ping_id as id, extract(epoch from o.created)::float as at, coalesce(o.via, 'tap') as via, o.error,
-                    p.wallets, p.outcome, p.title, p.url, p.price, o.ask_at_buy as ask
+                    p.wallets, p.outcome, p.title, p.url, p.price, p.waited, o.ask_at_buy as ask
                   from sig_orders o join sig_pings p on p.id = o.ping_id
                   where o.status = 'failed' order by o.created desc limit 500`) as Failure[])
     : [];
-  // how fast: the wallet's trade -> the website (watcher), website -> buyer (claim), buyer -> filled (Polymarket)
+  // how fast, seconds after the wallet's trade, all from the same buys (the newest 10): the ping reached the website,
+  // the buyer's own computer saw the trade, it sent the order, Polymarket's fill was reported
   const speed = user.isAdmin
     ? ((await sql`
-        select (select percentile_cont(0.5) within group (order by extract(epoch from received) - trade_ts) from sig_pings
-                  where kind = 'trade' and notified and received > now() - interval '1 day'
-                    and extract(epoch from received) - trade_ts < 3600)::float as detect,
-               (select count(*) from sig_pings where kind = 'trade' and notified and received > now() - interval '1 day')::int as pings,
-               percentile_cont(0.5) within group (order by extract(epoch from o.sent - o.created))::float as pickup,
-               percentile_cont(0.5) within group (order by extract(epoch from o.updated - o.sent))::float as fill,
-               percentile_cont(0.5) within group (order by extract(epoch from o.updated) - p.trade_ts)::float as total,
+        select percentile_cont(0.5) within group (order by here)::float as here, percentile_cont(0.5) within group (order by seen)::float as seen,
+               percentile_cont(0.5) within group (order by placed)::float as placed, percentile_cont(0.5) within group (order by filled)::float as filled,
                count(*)::int as n
-        from sig_orders o join sig_pings p on p.id = o.ping_id
-        where o.via = 'auto' and o.status = 'filled' and o.sent is not null and o.created > now() - interval '30 days'`)[0] as Speed)
+        from (select extract(epoch from p.received) - p.trade_ts as here, (o.stages->>'seen')::float - p.trade_ts as seen,
+                     coalesce((o.stages->>'sent')::float, extract(epoch from o.sent)) - p.trade_ts as placed,
+                     extract(epoch from o.updated) - p.trade_ts as filled
+              from sig_orders o join sig_pings p on p.id = o.ping_id
+              where o.via = 'auto' and o.status = 'filled' and o.sent is not null order by o.created desc limit 10) b`)[0] as Speed)
     : null;
   const sweepRaw = user.isAdmin ? await getSetting("sweep") : null;
   const sweep = sweepRaw ? (JSON.parse(sweepRaw) as { at: number; error: string | null }) : null;

@@ -238,7 +238,7 @@ function Speed({ pings, nowS, beat }: { pings: Ping[]; nowS: number; beat: strin
     <div className="grid gap-px bg-line sm:grid-cols-3">
       <Tile label="Typical ping delay" value={s(med)} note={`median of ${lags.length} pings, last 7 days`} />
       <Tile label="Slow pings (1 in 10)" value={s(p90)} note="90th percentile" />
-      <Tile label="Watcher last checked in" value={at ? `${s(nowS - at)} ago` : "never"} note="it checks in every 10 seconds" />
+      <Tile label="Watcher last checked in" value={at ? `${s(nowS - at)} ago` : "never"} note="it checks in every half hour, and with every ping" />
     </div>
   );
 }

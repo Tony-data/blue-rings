@@ -10,8 +10,9 @@ import track from "@/lib/signals/track-record.json";
 import { assess, copyPnl, COPY_USD, COST, DELAYS, notNow, orderUrl, POSITIONS_LAG_S, type Delayed, type Live } from "@/lib/signals/prices";
 import { TAKE } from "@/lib/signals/research-take";
 import { autoBuyAction, decideAction, researchAction } from "../actions";
+import { someone } from "../someone";
 
-const REFRESH_MS = 60_000; // prices; new pings refresh at once via the live badge (signals:latest)
+const REFRESH_MS = 60_000; // prices, while someone is there; new pings refresh at once via the live badge (signals:latest)
 const TABS = ["Waiting", "Missed", "Finished", "Approved", "Skipped", "Good", "Bad", "All"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -136,7 +137,7 @@ export function Board({ pings: raw, live, delayed, held, read, nowS, name, phone
       last = latest;
     };
     window.addEventListener("signals:latest", onBeat);
-    const id = setInterval(() => !document.hidden && router.refresh(), REFRESH_MS);
+    const id = setInterval(() => someone() && router.refresh(), REFRESH_MS);
     return () => { clearInterval(id); window.removeEventListener("signals:latest", onBeat); };
   }, [router]);
 

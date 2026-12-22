@@ -71,14 +71,15 @@ export const accountTrades = cache(async (): Promise<Trade[]> => {
 
 export type Bought = { usd: number; pnl: number | null };
 
-/** What the account really bought of each ping's outcome at or after the ping (by hand or auto-buy), with its P&L
- *  after entry fees. Pings with no such buy are left out; null when Polymarket can't be read. */
+/** What the account really bought of each ping's outcome within an hour of the ping (by hand or auto-buy), with its P&L
+ *  after entry fees. Pings with no such buy are left out; null when Polymarket can't be read. Without the hour a ping
+ *  whose buy failed showed another ping's buy of a day later as its own (20 Dec 2026, "Bought $5.31"). */
 export async function boughtFor(pings: { id: number; tokenId: string | null; tradeTs: number }[]): Promise<Record<number, Bought> | null> {
   try {
     const [trades, positions] = await Promise.all([accountTrades(), boardPositions()]);
     const out: Record<number, Bought> = {};
     for (const p of pings) {
-      const buys = trades.filter((t) => t.side === "BUY" && t.token_id === p.tokenId && t.timestamp >= p.tradeTs);
+      const buys = trades.filter((t) => t.side === "BUY" && t.token_id === p.tokenId && t.timestamp >= p.tradeTs && t.timestamp < p.tradeTs + 3600);
       if (!buys.length) continue;
       const usd = buys.reduce((s, t) => s + t.size * t.price, 0), shares = buys.reduce((s, t) => s + t.size, 0);
       const pos = positions.find((x) => x.token_id === p.tokenId);

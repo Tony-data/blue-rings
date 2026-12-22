@@ -10,6 +10,7 @@ import type { Held } from "./positions";
 export type Live = {
   price: number; closed: boolean; end: number | null; closedAt: number | null; liquidity: number | null; fee: number;
   slug: string | null; // the market's own slug: /event/<event>/<slug> opens that market's order panel
+  skip?: boolean; // a crypto or sports market
 };
 
 const GAMMA = "https://gamma-api.polymarket.com/markets";
@@ -19,7 +20,11 @@ type Market = {
   clobTokenIds?: string; outcomePrices?: string; closed?: boolean; slug?: string;
   endDate?: string; closedTime?: string; liquidityNum?: number;
   feesEnabled?: boolean; feeSchedule?: { rate?: number } | null; // not makerBaseFee/takerBaseFee: deprecated, never the rate
+  tags?: { slug?: string }[]; sportsMarketType?: string | null; // every game has one; not gameStartTime, which oil price markets carry too
 };
+/** Never bought: the watcher (alerts/rules.py skip_tags) holds these, but lets a ping through when it can't read the
+ *  category (3 of 198 sports and crypto pings, 14-22 Dec 2026). Here it comes with the price, and no price means no buy. */
+const SKIP_TAGS = ["crypto", "sports", "esports"];
 
 const secs = (s?: string) => {
   const t = s ? Date.parse(s.replace(" ", "T").replace(/\+00$/, "Z")) : NaN;
@@ -29,6 +34,7 @@ const secs = (s?: string) => {
 async function fetchChunk(ids: string[], closed: boolean): Promise<Market[]> {
   const q = new URLSearchParams(ids.map((id) => ["clob_token_ids", id]));
   q.set("limit", String(2 * CHUNK)); // Gamma returns 20 markets unless told otherwise: half of every 40 went missing
+  q.set("include_tag", "true"); // the category, for notNow()
   if (closed) q.set("closed", "true"); // Gamma leaves resolved markets out unless asked
   for (const ms of [4_000, 8_000]) { // one retry: a single failed read used to cost the whole auto-buy
     try {
@@ -62,7 +68,8 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
           out[t] = { price: p, closed: !!m.closed, end: secs(m.endDate), closedAt: secs(m.closedTime),
             liquidity: Number.isFinite(m.liquidityNum) ? m.liquidityNum! : null,
             fee: m.feesEnabled ? Number(m.feeSchedule?.rate ?? 0.05) || 0 : 0, // fees on, no schedule: assume the higher rate
-            slug: m.slug ?? null };
+            slug: m.slug ?? null,
+            skip: !!(m.sportsMarketType || m.tags?.some((t) => SKIP_TAGS.includes(t.slug ?? ""))) };
       });
     } catch {
       // malformed market: skip it
@@ -105,12 +112,12 @@ export const COST = 0.01;
 const TOO_FAR = 0.05; // the same 5¢ the watcher's order-book check allows
 
 /** Why a buy failed, in words. Polymarket only says "no orders found to match with FAK order"; the seller's price next
- *  to our limit (the buyer's max_price(): ping + 5¢, rounded down to a whole cent) says what happened. `ask` is read just
+ *  to our limit (the buyer's max_price(): ping + 5¢, or 3¢ when the wallet waited with a bid, rounded down to a whole cent) says what happened. `ask` is read just
  *  after the order is sent, so it can differ slightly from what the order met. */
-export function whyFailed(error: string | null, price: number | null, ask: number | null) {
+export function whyFailed(error: string | null, price: number | null, ask: number | null, waited?: boolean | null) {
   if (!error) return "No reason was recorded.";
   if (price === null || ask === null || !/\b(FAK|FOK)\b/.test(error)) return error;
-  const limit = Math.min(Math.floor(Number(((price + TOO_FAR) * 100).toFixed(6))), 99);
+  const limit = Math.min(Math.floor(Number(((price + (waited ? 0.03 : TOO_FAR)) * 100).toFixed(6))), 99);
   const seller = `the cheapest seller wanted ${(ask * 100).toFixed(1)}¢`;
   return ask * 100 > limit + 1e-6
     ? `Too expensive: ${seller}, over our ${limit}¢ limit.`
@@ -170,6 +177,7 @@ export function notNow(p: {
   if (p.price <= LONGSHOT) return "10¢ or less";
   const l = p.live;
   if (!l) return "No current price from Polymarket: can't check it";
+  if (l.skip) return "Crypto or sports market";
   if (l.end && l.end < p.nowS) return "Past its end date";
   if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
   if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
