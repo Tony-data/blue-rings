@@ -7,7 +7,7 @@ import type { Bought } from "@/lib/signals/account";
 import type { Ping } from "@/lib/signals/pings";
 import type { Held } from "@/lib/signals/positions";
 import track from "@/lib/signals/track-record.json";
-import { assess, copyPnl, COPY_USD, COST, DELAYS, notNow, orderUrl, POSITIONS_LAG_S, type Delayed, type Live } from "@/lib/signals/prices";
+import { assess, copyPnl, COPY_USD, COST, DELAYS, notNow, orderUrl, pastEnd, POSITIONS_LAG_S, type Delayed, type Live } from "@/lib/signals/prices";
 import { TAKE } from "@/lib/signals/research-take";
 import { autoBuyAction, decideAction, researchAction } from "../actions";
 import { someone } from "../someone";
@@ -53,7 +53,8 @@ function context(p: Seen): string[] {
   if (p.holds) out.push(`${p.wallets} still holds $${Math.round(p.holds.value).toLocaleString()} here, avg ${cents(p.holds.avg)}`);
   else if (p.holds === null && !p.live?.closed && p.nowS - p.tradeTs > POSITIONS_LAG_S) out.push(`${p.wallets} no longer holds this`);
   const l = p.live;
-  if (l && !l.closed && l.end) out.push(l.end > p.nowS ? `Ends in ${until(l.end - p.nowS)}` : "Past its end date, awaiting result");
+  if (l && !l.closed && l.end)
+    out.push(!pastEnd(l, p.nowS) ? `Ends in ${until(l.end - p.nowS)}` : l.review ? "In review, still trading" : "Past its listed end date, still trading");
   if (l && !l.closed && l.liquidity !== null) out.push(`$${Math.round(l.liquidity / 1000).toLocaleString()}k liquidity`);
   return out;
 }
@@ -87,7 +88,7 @@ function history(p: Seen): { what: string; s: Stat } | null {
 function matches(p: Seen, tab: Tab) {
   const open = p.status === null && p.grade !== "thin" && !p.hold;
   if (tab === "Waiting") return open && !p.late;
-  const finished = !!p.live && (p.live.closed || (!!p.live.end && p.live.end < p.nowS)); // resolved, or past its end date
+  const finished = !!p.live?.closed; // resolved: a market past its listed end date still trades (pastEnd)
   if (tab === "Missed") return open && !!p.late && p.side === "BUY" && !finished; // too late now, market still open
   if (tab === "Finished") return open && p.side === "BUY" && finished; // not acted on, and the market is over
 

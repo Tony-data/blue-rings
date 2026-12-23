@@ -11,6 +11,7 @@ export type Live = {
   price: number; closed: boolean; end: number | null; closedAt: number | null; liquidity: number | null; fee: number;
   slug: string | null; // the market's own slug: /event/<event>/<slug> opens that market's order panel
   skip?: boolean; // a crypto or sports market
+  review?: boolean; // a result is proposed or disputed but not settled ("In review" on Polymarket): it still trades
 };
 
 const GAMMA = "https://gamma-api.polymarket.com/markets";
@@ -18,7 +19,7 @@ const CHUNK = 40; // token ids are ~77 characters; this keeps each URL well unde
 
 type Market = {
   clobTokenIds?: string; outcomePrices?: string; closed?: boolean; slug?: string;
-  endDate?: string; closedTime?: string; liquidityNum?: number;
+  endDate?: string; closedTime?: string; liquidityNum?: number; umaResolutionStatus?: string | null;
   feesEnabled?: boolean; feeSchedule?: { rate?: number } | null; // not makerBaseFee/takerBaseFee: deprecated, never the rate
   tags?: { slug?: string }[]; sportsMarketType?: string | null; // every game has one; not gameStartTime, which oil price markets carry too
 };
@@ -68,7 +69,7 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
           out[t] = { price: p, closed: !!m.closed, end: secs(m.endDate), closedAt: secs(m.closedTime),
             liquidity: Number.isFinite(m.liquidityNum) ? m.liquidityNum! : null,
             fee: m.feesEnabled ? Number(m.feeSchedule?.rate ?? 0.05) || 0 : 0, // fees on, no schedule: assume the higher rate
-            slug: m.slug ?? null,
+            slug: m.slug ?? null, review: !m.closed && ["proposed", "disputed"].includes(m.umaResolutionStatus ?? ""),
             skip: !!(m.sportsMarketType || m.tags?.some((t) => SKIP_TAGS.includes(t.slug ?? ""))) };
       });
     } catch {
@@ -170,6 +171,13 @@ const LONGSHOT = 0.1, MAX_END_DAYS = 30, NO_ROOM = 0.99;
  */
 export const POSITIONS_LAG_S = 30 * 60;
 
+/**
+ * Past the end date Polymarket lists, but still trading: usually the day of the event itself, or a result being decided. It
+ * isn't over until `closed`: of 445 buy pings on 14-23 Dec 2026, 63 came after the listed end and none of those markets had
+ * closed. Until 23 Dec Approve refused them all as "Past its end date" (Ando). Auto-buy still leaves them alone (autobuy.ts).
+ */
+export const pastEnd = (l: Live | undefined, nowS: number) => !!l && !l.closed && !!l.end && l.end < nowS;
+
 export function notNow(p: {
   late: string | null; kind: string; side: string | null; price: number | null; tradeTs: number; nowS: number;
   nthWallet: number; wallets: string | null; live?: Live; holds?: Held | null;
@@ -180,9 +188,10 @@ export function notNow(p: {
   const l = p.live;
   if (!l) return "No current price from Polymarket: can't check it";
   if (l.skip) return "Crypto or sports market";
-  if (l.end && l.end < p.nowS) return "Past its end date";
   if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
   if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
+  // the result came in against it since the ping. Not in the first 5 minutes: this price can still be from before the trade
+  if (l.price <= 1 - NO_ROOM && p.nowS - p.tradeTs > 300) return "1¢ or less: as good as lost";
   // ponytail: a buy-then-sell inside 30 min still passes; check the wallet's SELL pings if that ever matters
   const missing = p.holds === null && p.nowS - p.tradeTs > POSITIONS_LAG_S;
   if (missing || (p.holds && p.holds.value < 1)) return `${p.wallets} has sold out`; // an emptied position lingers at $0

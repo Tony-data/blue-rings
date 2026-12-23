@@ -10,7 +10,7 @@ import { db, getSetting, setSetting } from "./db";
 import { DOWN_S, facts, tellFaults, watchers } from "./health";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { TOP_STAKE, VERIFIED, isVerified, stakeFor } from "./prices";
+import { TOP_STAKE, VERIFIED, isVerified, pastEnd, stakeFor } from "./prices";
 
 /** Most auto-buys one outcome gets from verified wallets. */
 export const MAX_PER_OUTCOME = 2;
@@ -86,7 +86,7 @@ export async function claimOrder(pingId: number, claim: string | null): Promise<
  */
 export async function onNewPing(pingId: number, price: number | null, wallets: string | null = null, claim: string | null = null):
     Promise<{ why: string | null; queued: number | null; capped: boolean; manual?: string }> {
-  const why = await whyNotNow(pingId, { fresh: true });
+  const { why, live } = await whyNotNow(pingId, { fresh: true });
   if (why) return { why, queued: null, capped: false };
   const [a, account] = await Promise.all([autoBuy(), accountValue()]);
   if (!a.on) return { why: null, queued: null, capped: false };
@@ -94,6 +94,10 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips ${wallets}` };
   if (price !== null && price >= AUTO_MAX_PRICE)
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
+  // They aren't over, but copying them isn't shown to pay: +7% per $1 at the wallet's price (82% likely above zero), -3% where a
+  // real price could be checked, 65% likely to help beside the other rules (pmt-research pastend/, rederive/rules, Dec 2026).
+  if (pastEnd(live, Date.now() / 1000))
+    return { why: null, queued: null, capped: false, manual: `Auto-buy skips markets past their listed end date${live?.review ? " (this one is in review)" : ""}` };
   const stake = stakeFor(account);
   // Auto-buys per outcome. A verified wallet's ping is bought unless two verified buys already hold that outcome:
   // a second of our wallets agreeing earned +18c / +34c per $1 in Jun-Oct / Oct-Dec backtests, so it is no longer
