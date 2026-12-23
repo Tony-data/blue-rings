@@ -18,7 +18,8 @@ export type Pos = {
   token_id: string; condition_id?: string; title: string; outcome: string; current_price: number; current_size: number;
   current_value: number; total_pnl: number; entry_fees_usdc: number | null;
   avg_price: number; status: string; slug: string | null; event_slug: string | null; total_cost_usdc: number | null;
-  realized_pnl: number | null; total_size: number | null; last_event_at: number | null; first_entry_at: number | null;
+  realized_pnl: number | null; total_size: number | null; last_event_at: number | null; first_entry_at: number | null; end_date?: string | null; // status: OPEN, CLOSED, or REDEEMABLE
+  // (finished, shares still here: a lost bet stays that way for good, as nobody cashes in nothing. Asking for OPEN gives these too)
 };
 export type Trade = { side: string; token_id: string; price: number; size: number; timestamp: number; title: string; outcome: string };
 
@@ -100,11 +101,16 @@ export async function boughtFor(pings: { id: number; tokenId: string | null; tra
   }
 }
 
-/** A position's P&L after the fees paid to enter it. Open: Polymarket's total_pnl leaves them out. Closed: Polymarket
- *  folds them into avg_price, so realized_pnl already has them (Millennium 2027: 991.72 paid out - 807.80 bought -
- *  7.49 fee = +176.43 = realized_pnl). */
+/** Nothing sold yet: total_cost_usdc is what the whole bet cost, fees included. */
+const untouched = (p: Pos) => p.total_cost_usdc != null && p.current_size === p.total_size;
+
+/** A position's P&L after the fees paid to enter it. Closed: Polymarket folds them into avg_price, so realized_pnl already
+ *  has them (Millennium 2027: 991.72 paid out - 807.80 bought - 7.49 fee = +176.43 = realized_pnl). Nothing sold: worth now
+ *  less what it cost. Partly sold: total_pnl leaves the fees out. */
 export const netPnl = (p: Pos) =>
-  p.status === "CLOSED" ? (p.realized_pnl ?? p.total_pnl ?? 0) : (p.total_pnl ?? 0) - (p.entry_fees_usdc ?? 0);
+  p.status === "CLOSED" ? (p.realized_pnl ?? p.total_pnl ?? 0)
+    : untouched(p) ? p.current_value - p.total_cost_usdc!
+    : (p.total_pnl ?? 0) - (p.entry_fees_usdc ?? 0);
 
 const marketUrl = (p: Pos) =>
   p.event_slug ? `https://polymarket.com/event/${p.event_slug}${p.slug ? `/${p.slug}` : ""}` : "https://polymarket.com/portfolio";
@@ -190,15 +196,19 @@ export type ClosedBet = Copied & { token_id: string; title: string; outcome: str
   shares: number; cost: number; paid: number; pnl: number };
 
 /** The betting history: positions sold or settled, newest first. cost includes entry fees; paid = what came back.
+ *  Until 24 Dec 2026 it asked for CLOSED only, which left out every lost bet we hadn't sold: "4 won, 2 lost" was 4 and 6.
  *  Null when Polymarket can't be read. */
 export async function closedBets(): Promise<ClosedBet[] | null> {
   try {
-    const done = (await boardPositions()).filter((p) => p.status === "CLOSED");
+    const done = (await boardPositions()).filter((p) => p.status !== "OPEN");
     const who = await followed(done);
     return done
       .map((p) => {
-        const shares = p.total_size ?? 0, cost = shares * p.avg_price, pnl = netPnl(p);
-        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed: p.last_event_at, ...who[p.token_id],
+        const shares = p.total_size ?? 0, cost = untouched(p) ? p.total_cost_usdc! : shares * p.avg_price, pnl = netPnl(p);
+        // on the newer contract a lost bet's last event is the day we bought it: take the market's end date if that has passed
+        const end = p.status === "CLOSED" || !p.end_date ? 0 : Date.parse(p.end_date) / 1000;
+        const closed = end * 1000 < Date.now() ? Math.max(p.last_event_at ?? 0, end) || null : p.last_event_at;
+        return { token_id: p.token_id, title: p.title, outcome: p.outcome, url: marketUrl(p), closed, ...who[p.token_id],
           shares, cost, paid: cost + pnl, pnl };
       })
       .sort((a, b) => (b.closed ?? 0) - (a.closed ?? 0));
