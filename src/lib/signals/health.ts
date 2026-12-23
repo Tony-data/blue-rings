@@ -54,7 +54,10 @@ export function faults(f: Facts): Fault[] {
       `${errors ? ` (${errors})` : ""}. Restart the watcher from Settings.` });
   } else if (!live.some((w) => w.wallets > 0))
     out.push({ key: "wallet list", text: "No wallets are being watched: the list on the watchers is empty." });
-  else if (f.autoOn && buyer && f.lastTry?.error && refused(f.lastTry.error))
+  else if (f.autoOn && buyer?.blocked)
+    out.push({ key: "buying", text: `Polymarket takes no new bets from where ${buyer.host ?? "the buying computer"} is now (${buyer.blocked}), so auto-buys and ` +
+      "approvals will be refused. The bets we hold aren't affected." });
+  else if (f.autoOn && buyer && f.lastTry?.error && refused(f.lastTry.error) && !(buyer.blocked === "" && /region/i.test(f.lastTry.error)))
     out.push({ key: "buying", text: `The last buy was refused (${at(f.lastTry.at)}): ${f.lastTry.error}. Unless that was about this one market, the next ones will be too.` });
   else if (f.lastPing !== null && f.now - f.lastPing > QUIET_S)
     out.push({ key: "trades", text: `Nothing from any watched wallet since ${at(f.lastPing)}. They are never all quiet for that long, ` +
@@ -170,6 +173,10 @@ if (process.argv[1]?.endsWith("health.ts")) {
   is(keys([mac()], { lastBuy: now - 900 * H, brokeAt: now - 241 * H }), "buying");
   const tried = (error: string | null) => keys([mac()], { lastTry: { at: now - H, error } });
   is(tried("RequestRejectedError: Trading restricted in your region"), "buying"); // 21 Dec 2026: told once, at night, then two days of silence
+  is(keys([mac({ blocked: "XX" }), beat({ blocked: "AU" })]), "buying"); // the buyer's place counts, not the backup's
+  is(keys([mac({ blocked: "" }), beat({ blocked: "AU" })]), "");
+  is(keys([mac({ blocked: "XX" })], { autoOn: false }), "");
+  is(keys([mac({ blocked: "" })], { lastTry: { at: now - H, error: "RequestRejectedError: Trading restricted in your region" } }), ""); // it takes them again
   for (const fine of [null, "price is over 38¢ (ping was 33.1¢ + 5¢) or not enough for sale there", "not enough cash in the account for $75",
     "Polymarket didn't answer within 20s; it may still go through, check Polymarket", "no computer with the Polymarket key picked it up within 15 minutes"])
     is(tried(fine), "");

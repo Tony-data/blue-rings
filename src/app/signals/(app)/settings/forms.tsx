@@ -194,6 +194,8 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                   {b.started && <>, started {at(b.started)}</>}
                   {" · "}{b.autobuy ? <span className="text-blue">buys approved pings</span>
                     : b.autobuy === false ? "watch only (no Polymarket key)" : "update it to see if it can buy"}
+                  {b.autobuy && b.blocked === "" && <>{" · "}<span className="text-blue">Polymarket takes bets from there</span></>}
+                  {b.autobuy && b.blocked && <>{" · "}<span className="text-red">Polymarket takes no new bets from there ({b.blocked})</span></>}
                 </p>
                 {watcher.requested && (!b.started || watcher.requested > b.started) && !b.updateError && (
                   <p className="text-muted">Restart requested {at(watcher.requested)}: waiting for this computer.</p>
