@@ -3,7 +3,7 @@ import { accountValue } from "./account";
 import { ring } from "./bell";
 import { db } from "./db";
 import { positions } from "./positions";
-import { assess, livePrices, notNow, stakeFor, type Delayed, type Live } from "./prices";
+import { assess, livePrices, notNow, stakeFor, type Delayed } from "./prices";
 
 export type Reason = [sign: "+" | "-" | "", text: string];
 export type Status = "approved" | "skipped";
@@ -146,16 +146,15 @@ export async function markDone(userId: number, pingId: number): Promise<boolean>
   return rows.length === 1;
 }
 
-/** Telegram Approve runs the same checks as the Waiting tab, at the moment of the tap: `why` not to buy, or null. `live`: the
- * market as just read, for auto-buy's own rules. */
+/** Telegram Approve runs the same checks as the Waiting tab, at the moment of the tap: why not to buy, or null. */
 /** fresh: the ping just arrived. Positions lag a new buy by minutes, so reading them can't say anything yet and would
  * only add a Data API round trip (the slow, sometimes failing call) before an auto-buy. */
-export async function whyNotNow(pingId: number, { fresh = false } = {}): Promise<{ why: string | null; live?: Live }> {
+export async function whyNotNow(pingId: number, { fresh = false } = {}): Promise<string | null> {
   const p = await pingById(pingId);
-  if (!p) return { why: "Ping not found" };
-  if (p.hold) return { why: p.hold };
-  if (p.grade === "thin") return { why: "Too thin to buy" }; // the board leaves these out of Waiting too
-  if (p.kind !== "trade" || p.side !== "BUY" || !p.tokenId) return { why: "Not a buy: nothing to copy" };
+  if (!p) return "Ping not found";
+  if (p.hold) return p.hold;
+  if (p.grade === "thin") return "Too thin to buy"; // the board leaves these out of Waiting too
+  if (p.kind !== "trade" || p.side !== "BUY" || !p.tokenId) return "Not a buy: nothing to copy";
   const sql = await db();
   const [{ n }] = (await sql`select count(*)::int as n from sig_pings where kind = 'trade' and side = 'BUY'
                              and token_id = ${p.tokenId} and wallets = ${p.wallets} and id <= ${p.id}`) as { n: number }[];
@@ -167,5 +166,5 @@ export async function whyNotNow(pingId: number, { fresh = false } = {}): Promise
   // in 3, after 2 minutes 1 in 4, and its answers are kept for 5 minutes (23 Dec 2026). It can't say "too late" yet; the buyer's
   // limit decides on the real order book.
   const seen = live && asOf - p.tradeTs < 300 ? { ...live, price: Math.min(live.price, p.price ?? live.price) } : live;
-  return { why: notNow({ ...p, ...assess(p, seen, asOf), nowS: asOf, nthWallet: n, live, holds }), live };
+  return notNow({ ...p, ...assess(p, seen, asOf), nowS: asOf, nthWallet: n, live, holds });
 }
