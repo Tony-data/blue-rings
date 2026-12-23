@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 import type { Profile, WatchedWallet } from "@/lib/signals/wallets";
-import { TOP_STAKE, isVerified } from "@/lib/signals/prices";
+import { TOP_STAKE, isVerified, needsTap } from "@/lib/signals/prices";
 import { addWalletAction, removeWalletAction, type FormState } from "../../actions";
 import { someone } from "../../someone";
 
@@ -58,10 +58,12 @@ export function WalletList({ wallets, owner }: { wallets: WatchedWallet[]; owner
       {wallets.length === 0 && (
         <p className="border-t border-line py-8 text-muted">No wallets yet. Your Mac adds its current list once it&apos;s connected.</p>
       )}
-      <Group title="Hand-checked" wallets={wallets.filter((w) => isVerified(w.label))} owner={owner}
+      <Group title="Hand-checked" wallets={wallets.filter((w) => isVerified(w.label) && !needsTap(w.label))} owner={owner}
         note={`Picked by Ando and Tony. Auto-bought at $${TOP_STAKE} a ping (less when the account is small).`} />
-      <Group title="Trial" wallets={wallets.filter((w) => !isVerified(w.label))} owner={owner}
+      <Group title="Trial" wallets={wallets.filter((w) => !isVerified(w.label) && !needsTap(w.label))} owner={owner}
         note={`Picked by Claude from the wallet search (and any wallet not hand-checked). Auto-bought like the others. Checked once a month on its whole record: one that falls below the average wallet is dropped.`} />
+      <Group title="Tap to buy" wallets={wallets.filter((w) => needsTap(w.label))} owner={owner}
+        note="Followed, but auto-buy skips them: copying their bets lost money when we tested it. Approve still buys." />
     </div>
   );
 }

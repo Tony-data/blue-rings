@@ -10,7 +10,7 @@ import { db, getSetting, setSetting } from "./db";
 import { DOWN_S, facts, tellFaults, watchers } from "./health";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { TOP_STAKE, isOwn, stakeFor } from "./prices";
+import { TOP_STAKE, isOwn, needsTap, stakeFor } from "./prices";
 
 /** Most auto-buys one outcome gets, whichever wallets they copy: $105 at $35 a bet. Until 23 Dec 2026 it was two hand-checked
  *  wallets, and a trial wallet only when nothing held the outcome, a rule from when bets were $75 and $25. A second and a third
@@ -22,10 +22,6 @@ export type AutoBuy = { on: boolean; cap: number; since?: number }; // cap: doll
 // from +$4,939 to +$759), so it only stops a runaway bug (signals-quant, 16 Dec 2026)
 const DEFAULT: AutoBuy = { on: false, cap: 1000 };
 
-/** Wallets whose pings still come and can be approved, but are never bought without a tap. Matched on the ping's
- * wallet label, any case. Car and eightpenguins (Ando, 18 Dec 2026): under the live rule they lost −3.3% over 758
- * bets Jan–Dec 2026 at $75, negative in both halves (pmt-research/car-eight/RESULT.md). */
-export const NO_AUTO_BUY = ["car", "eightpenguins"];
 /** Auto-buy skips pings at or above this price (16 Dec 2026, prereg/RULES.md rule a: 90c+ first buys lost money on 280
  *  wallets we don't follow, -3.7% Oct-Dec vs +8.3%). They still ping and Approve still buys them. */
 export const AUTO_MAX_PRICE = 0.9;
@@ -93,7 +89,7 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   const [a, account] = await Promise.all([autoBuy(), accountValue()]);
   if (!a.on) return { why: null, queued: null, capped: false };
   if (isOwn(wallets)) return { why: null, queued: null, capped: false, manual: "No wallet behind this one" };
-  if (wallets && NO_AUTO_BUY.includes(wallets.trim().toLowerCase()))
+  if (needsTap(wallets))
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips ${wallets}` };
   if (price !== null && price >= AUTO_MAX_PRICE)
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
