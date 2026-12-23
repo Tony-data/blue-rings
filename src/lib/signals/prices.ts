@@ -78,8 +78,8 @@ function read(markets: Awaited<ReturnType<typeof fetchChunk>>, out: Record<strin
   }
 }
 
-/** The hand-checked wallets: auto-buy takes up to two of them on one outcome. Any other wallet is a trial wallet, chosen by
- *  the backtest's rules alone, and only bought when nothing holds the outcome (autobuy.ts onNewPing). */
+/** The hand-checked wallets. Any other wallet is a trial wallet, chosen by the backtest's rules alone. Both are bought alike
+ *  (autobuy.ts onNewPing); only the Wallets page keeps them apart. */
 export const VERIFIED = ["imnice", "mrworldwide", "aenews2", "seal7", "dromedaryy", "car", "eightpenguins"];
 export const isVerified = (wallets: string | null) =>
   (wallets ?? "").toLowerCase().split(",").some((w) => VERIFIED.includes(w.trim()));
