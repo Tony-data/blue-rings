@@ -19,6 +19,7 @@ export type Heartbeat = {
   host: string | null; // which computer: Tony's Mac or Ando's backup PC
   autobuy?: boolean | null; // this computer has the Polymarket key, so it buys approved pings (null: too old to say)
   autobuyError?: string | null; // why its last auto-buy failed, if it did
+  blocked?: string | null; // the country Polymarket sees it in, if no new bets are taken from there; "": they are; null: not known
   feedError?: string | null; // its fast feed (Polygon) is deaf or down: pings still come, ~5 s later
 };
 /** The latest heartbeat from each watcher, by host (lib/signals/health.ts watchers()). */
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
     host: text(b.host, 60),
     autobuy: typeof b.autobuy === "boolean" ? b.autobuy : null,
     autobuyError: text(b.autobuy_error, 200),
+    blocked: typeof b.blocked === "string" ? b.blocked.slice(0, 2) : null,
     feedError: text(b.feed_error, 200),
   };
   // "heartbeat" is the freshest from any watcher (the Live badge: live if either is); "watcher:<host>" keeps each one, in
