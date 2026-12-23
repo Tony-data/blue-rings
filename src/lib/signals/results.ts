@@ -5,7 +5,7 @@
  * Same method as the research holdout (D:\pmt-research\backtest\SWEEP.md), but forward-only: real pings, no hindsight.
  */
 import type { Ping } from "./pings";
-import type { Live } from "./prices";
+import { assess, notNow, type Live } from "./prices";
 
 export const SIZE = 1000;
 const COST = 0.01;
@@ -90,7 +90,7 @@ export function quantile(xs: number[], q: number) {
   return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null;
 }
 
-// a self-check of the paper rules and the drawdown maths: run with `npx tsx src/lib/signals/results.ts`
+// a self-check of the paper rules, the drawdown maths and what Approve refuses: run with `npx tsx src/lib/signals/results.ts`
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("results.ts")) {
   const mk = (id: number, w: string, tok: string, price: number, ts: number, hold: string | null = null) =>
     ({ id, kind: "trade", side: "BUY", wallets: w, tokenId: tok, price, tradeTs: ts, hold }) as Ping;
@@ -104,5 +104,18 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("results.ts")) {
   console.assert(pos.length === 2, "a ping without an entry price is not counted");
   const c = curve(pos, 30);
   console.assert(c.pts.map((p) => p.v).join() === "0,1000,0,0" && c.drawdown === -1000 && c.peakCapital === 2000, JSON.stringify(c));
+  // Approve (prices.ts · notNow): a market past its listed end date is refused only once it has really closed
+  const T = 1797815820, DAY = 86400; // imnice's No on "Will Spider-Man die in Avengers: Doomsday?", 77¢, two days past the listed end, in review
+  const no = (l: Partial<Live>, after = 60) => {
+    const p = { ...mk(1, "a", "x", 0.77, T), grade: "good" }, live = { ...L(0.77, false, null), end: T - 2 * DAY, review: true, ...l };
+    return notNow({ ...p, ...assess(p, live, T + after), nowS: T + after, nthWallet: 1, live });
+  };
+  const is = (got: string | null, want: string | null) => console.assert(got === want, `got "${got}", want "${want}"`);
+  is(no({}), null);
+  is(no({ closed: true }), "Market has closed");
+  is(no({ end: T + 40 * DAY }), "Ends 40 days after the ping");
+  is(no({ price: 0.8, end: null }), null);
+  is(no({ price: 0.01 }, 360), "1¢ or less: as good as lost"); // the ruling went the other way before the tap
+  is(no({ price: 0.01 }, 10), null); // seconds after the trade this price can still be the one from before it
   console.log("results self-check done");
 }
