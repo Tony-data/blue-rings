@@ -10,10 +10,12 @@ import { db, getSetting, setSetting } from "./db";
 import { DOWN_S, facts, tellFaults, watchers } from "./health";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { TOP_STAKE, VERIFIED, isVerified, stakeFor } from "./prices";
+import { TOP_STAKE, stakeFor } from "./prices";
 
-/** Most auto-buys one outcome gets from verified wallets. */
-export const MAX_PER_OUTCOME = 2;
+/** Most auto-buys one outcome gets, whichever wallets they copy: $105 at $35 a bet. Until 23 Dec 2026 it was two hand-checked
+ *  wallets, and a trial wallet only when nothing held the outcome, a rule from when bets were $75 and $25. A second and a third
+ *  wallet agreeing did as well as a first one (pmt-research/agree/RESULT.md). */
+export const MAX_PER_OUTCOME = 3;
 
 export type AutoBuy = { on: boolean; cap: number; since?: number }; // cap: dollars per rolling 24 hours, auto-buys only; since: switched on
 // $1,000: in 6 months of backtested auto-buys the busiest day spent $938 (51 days passed $300, which cut recent profit
@@ -95,23 +97,18 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   if (price !== null && price >= AUTO_MAX_PRICE)
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips pings at ${Math.round(AUTO_MAX_PRICE * 100)}¢ or more` };
   const stake = stakeFor(account);
-  // Auto-buys per outcome. A verified wallet's ping is bought unless two verified buys already hold that outcome:
-  // a second of our wallets agreeing earned +18c / +34c per $1 in Jun-Oct / Oct-Dec backtests, so it is no longer
-  // dropped (16 Dec 2026). A trial wallet's ping is bought only if nothing holds the outcome yet, and never blocks a
-  // verified buy (trial pings that bought first cost the five ~$1k in the wallet test). Approve still buys by hand.
-  const verified = isVerified(wallets), room = verified ? MAX_PER_OUTCOME : 1;
-  const sql0 = await db();
-  // Trial buys are told apart by their wallet, not their stake: that's the same for every wallet.
-  const counts = (w: string | null) => !verified || isVerified(w);
-  const held = ((await sql0`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
-    where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
-      and p2.token_id = (select token_id from sig_pings where id = ${pingId})`) as { wallets: string | null }[]).filter((h) => counts(h.wallets));
-  if (held.length >= room)
-    return { why: null, queued: null, capped: false, manual: `Auto-buy already bought this outcome (${held.map((h) => h.wallets ?? "another ping").join(", ")})` };
+  const sql = await db();
+  const full = async () => { // why this outcome gets no more auto-buys, or undefined. Approve still buys it by hand
+    const held = (await sql`select p2.wallets from sig_orders o join sig_pings p2 on p2.id = o.ping_id
+      where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%') and o.ping_id <> ${pingId}
+        and p2.token_id = (select token_id from sig_pings where id = ${pingId}) order by o.created`) as { wallets: string | null }[];
+    return held.length >= MAX_PER_OUTCOME ? `Auto-buy already bought this outcome ${held.length} times (${held.map((h) => h.wallets ?? "another ping").join(", ")})` : undefined;
+  };
+  const manual = await full();
+  if (manual) return { why: null, queued: null, capped: false, manual };
   if ((await autoSpent()) + stake > a.cap) return { why: null, queued: null, capped: true };
   // Check the cap again and queue in one locked transaction: pings arriving together (Dec 2026 simulation: three at
   // once) each read "spent so far" before any had queued, and all three bought past a $100 cap.
-  const sql = await db();
   const [, rows] = (await sql.transaction([
     sql`select pg_advisory_xact_lock(4207)`, // auto-buy queueing, one at a time across every server instance
     sql`insert into sig_orders (ping_id, status, via, stake, claim, sent)
@@ -122,8 +119,7 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
                  and (o.status <> 'failed' or o.error ilike '%check Polymarket%')) + ${stake} <= ${a.cap}
           and (select count(*) from sig_orders o join sig_pings p on p.id = o.ping_id   -- the same outcome, raced
                where o.via = 'auto' and (o.status <> 'failed' or o.error ilike '%check Polymarket%')
-                 and p.token_id = (select token_id from sig_pings where id = ${pingId})
-                 and (not ${verified}::boolean or exists (select 1 from unnest(string_to_array(lower(p.wallets), ',')) w where trim(w) = any(${VERIFIED})))) < ${room}
+                 and p.token_id = (select token_id from sig_pings where id = ${pingId})) < ${MAX_PER_OUTCOME}
         on conflict do nothing returning ping_id`,
     // the owners' decision: the ping leaves Waiting (no Approve to buy it a second time by hand), done so the helper
     // doesn't open it either (round table #49)
@@ -133,11 +129,10 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
         on conflict do nothing`,
   ])) as [unknown, { ping_id: number }[], unknown];
   if (rows.length) return { why: null, queued: stake, capped: false };
-  const taken = (await sql`select 1 from sig_orders where ping_id = ${pingId}`).length > 0;
-  if (!taken && ((await sql`select p.wallets from sig_orders o join sig_pings p on p.id = o.ping_id where o.via = 'auto'
-      and p.token_id = (select token_id from sig_pings where id = ${pingId})`) as { wallets: string | null }[]).filter((h) => counts(h.wallets)).length >= room)
-    return { why: null, queued: null, capped: false, manual: "Auto-buy already bought this outcome" };
-  return { why: null, queued: null, capped: !taken }; // not queued: someone already approved it, or the cap filled up
+  // Not queued: someone already approved it, others filled the outcome a moment ago, or the cap filled up.
+  if ((await sql`select 1 from sig_orders where ping_id = ${pingId}`).length) return { why: null, queued: null, capped: false };
+  const raced = await full();
+  return { why: null, queued: null, capped: !raced, ...(raced && { manual: raced }) };
 }
 
 let lastSweep = 0;
