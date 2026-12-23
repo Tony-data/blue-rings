@@ -174,7 +174,8 @@ export const POSITIONS_LAG_S = 30 * 60;
 /**
  * Past the end date Polymarket lists, but still trading: usually the day of the event itself, or a result being decided. It
  * isn't over until `closed`: of 445 buy pings on 14-23 Dec 2026, 63 came after the listed end and none of those markets had
- * closed. Until 23 Dec Approve refused them all as "Past its end date" (Ando). Auto-buy still leaves them alone (autobuy.ts).
+ * closed. Until 23 Dec Approve and auto-buy refused them all as "Past its end date" (Ando). Copies of them did as well as any
+ * other (pmt-research reviewpings/): good outside wallets' made +3.5% and +7.2% per $1, the rest of theirs +3.7% and +4.4%.
  */
 export const pastEnd = (l: Live | undefined, nowS: number) => !!l && !l.closed && !!l.end && l.end < nowS;
 

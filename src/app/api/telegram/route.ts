@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     let text = "This chat isn't linked to a Signals account.";
     if (user) {
       const status = m[1] as "approved" | "skipped";
-      const why = status === "approved" ? (await whyNotNow(Number(m[2]))).why : null;
+      const why = status === "approved" ? await whyNotNow(Number(m[2])) : null;
       if (why) {
         // fails a Waiting check now (sold out, moved, closed…): no decision, no buy; the ping stays in Missed
         await markMessageDecided(Number(m[2]), user.id, status, user.name, `⛔ Not bought: ${why}`);
