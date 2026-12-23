@@ -10,7 +10,7 @@ import { db, getSetting, setSetting } from "./db";
 import { DOWN_S, facts, tellFaults, watchers } from "./health";
 import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
-import { TOP_STAKE, stakeFor } from "./prices";
+import { TOP_STAKE, isOwn, stakeFor } from "./prices";
 
 /** Most auto-buys one outcome gets, whichever wallets they copy: $105 at $35 a bet. Until 23 Dec 2026 it was two hand-checked
  *  wallets, and a trial wallet only when nothing held the outcome, a rule from when bets were $75 and $25. A second and a third
@@ -92,6 +92,7 @@ export async function onNewPing(pingId: number, price: number | null, wallets: s
   if (why) return { why, queued: null, capped: false };
   const [a, account] = await Promise.all([autoBuy(), accountValue()]);
   if (!a.on) return { why: null, queued: null, capped: false };
+  if (isOwn(wallets)) return { why: null, queued: null, capped: false, manual: "No wallet behind this one" };
   if (wallets && NO_AUTO_BUY.includes(wallets.trim().toLowerCase()))
     return { why: null, queued: null, capped: false, manual: `Auto-buy skips ${wallets}` };
   if (price !== null && price >= AUTO_MAX_PRICE)
