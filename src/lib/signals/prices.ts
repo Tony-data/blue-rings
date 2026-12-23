@@ -86,8 +86,8 @@ export const isVerified = (wallets: string | null) =>
 
 /** Wallets whose pings still come and can be approved, but are never bought without a tap. Matched on the ping's wallet label, any
  *  case. Car and eightpenguins (Ando, 18 Dec 2026): under the live rule they lost −3.3% over 758 bets Jan–Dec 2026 at $75, negative
- *  in both halves (pmt-research/car-eight/RESULT.md). The Spirit of Ukraine>UMA (Ando asked to follow it, 24 Dec 2026): its 37
- *  settled first buys we could have copied since Nov 2024 lost 9.6% per $1; it earns by taking 95¢+ bets with $1.8M (pmt-research/spirit). */
+ *  in both halves (pmt-research/car-eight/RESULT.md). The Spirit of Ukraine>UMA (Ando asked to follow it, 24 Dec 2026): its 59
+ *  settled first buys we could have copied since Nov 2024 lost 14.3% per $1; it earns by taking 95¢+ bets with $1.8M (pmt-research/spirit). */
 export const NO_AUTO_BUY = ["car", "eightpenguins", "the spirit of ukraine>uma"];
 export const needsTap = (wallet: string | null) => NO_AUTO_BUY.includes((wallet ?? "").trim().toLowerCase());
 
