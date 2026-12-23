@@ -1,5 +1,28 @@
 [
  {
+  "at": 1798041532,
+  "title": "Will Nicolás Maduro be the leader of Venezuela end of 2026?",
+  "side": "Yes",
+  "lean": "technical",
+  "sure": 3,
+  "why": "Delcy Rodríguez runs the country, but only as acting president, so Maduro still counts as head of state on paper; the losing side relied on who actually governs.",
+  "covers": [
+   "0x429483ac5f937fc1d42183187bc0a1671f7c038a938d585352870f5c98f1312e",
+   "0xc1766ea7ab8185d64c63fe5365e0dd486b56bc1ff45662c1fd841451dcadea69"
+  ]
+ },
+ {
+  "at": 1797982202,
+  "title": "Cloudflare warning revealed as an elliptic-curve weakness by March 31?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Asked about his warning on TV, Cloudflare's CEO named elliptic-curve encryption and new AI math shortcuts against it; No relied on him not saying outright that this was the briefing.",
+  "covers": [
+   "0x010147a0f34c1ea2fa5859978cdffe7f37000000000000000000000000000000"
+  ]
+ },
+ {
   "at": 1797881403,
   "title": "Will Spider-Man die in Avengers: Doomsday?",
   "side": "No",
