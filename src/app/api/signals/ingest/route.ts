@@ -9,6 +9,7 @@ import { claimOrder, onNewPing } from "@/lib/signals/autobuy";
 import { ring } from "@/lib/signals/bell";
 import { sendPing } from "@/lib/signals/phone";
 import type { Reason } from "@/lib/signals/pings";
+import { isOwn } from "@/lib/signals/prices";
 import { autoResearch, researchPing } from "@/lib/signals/research";
 import { pendingNote } from "@/lib/signals/rulings";
 
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
     on conflict do nothing returning id`) as { id: number }[]; // a taken source_id or dedupe: already have it
 
   const id = rows[0]?.id;
-  if (id && autoResearch({ kind: kind as "trade", side, hold })) {
+  if (id && !isOwn(wallets) && autoResearch({ kind: kind as "trade", side, hold })) {
     after(() => researchPing(id)); // after the response, so the watcher and the phone ping aren't held up
   }
   // An auto-buy queued for this trade goes straight back to the watcher, so the buyer starts now instead of at its next

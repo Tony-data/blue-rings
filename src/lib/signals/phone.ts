@@ -14,6 +14,7 @@ const LABEL: Record<string, string> = {
   exit: "Exit",
   move: "Fast move",
   thin: "Too thin",
+  own: "Our own find",
 };
 
 /** The bot token: TELEGRAM_BOT_TOKEN in Vercel, or the one saved on the Settings page. */

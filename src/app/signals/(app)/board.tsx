@@ -23,6 +23,7 @@ const VERDICT: Record<string, { label: string; cls: string }> = {
   exit: { label: "Exit", cls: "bg-line text-ink-2" },
   move: { label: "Fast move", cls: "bg-blue text-white" },
   thin: { label: "Too thin to buy $1,000", cls: "bg-line text-muted" },
+  own: { label: "Our own find", cls: "bg-blue text-white" },
 };
 
 function when(ts: number) {

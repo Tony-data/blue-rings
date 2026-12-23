@@ -84,6 +84,11 @@ export const VERIFIED = ["imnice", "mrworldwide", "aenews2", "seal7", "dromedary
 export const isVerified = (wallets: string | null) =>
   (wallets ?? "").toLowerCase().split(",").some((w) => VERIFIED.includes(w.trim()));
 
+/** A find of our own (a rule that pays something people don't expect, a model's price), not a wallet's trade: a research script on
+ *  Ando's PC hands it to the watcher (alerts/own.py) and it arrives as "Rule: <name>". Never bought without a tap. The checks that
+ *  only make sense for copying a wallet don't apply to it: no crypto or sports, nothing at 10¢ or less. */
+export const isOwn = (wallets: string | null) => !!wallets?.startsWith("Rule: ");
+
 /** The most one bet costs, whichever wallet and price. The buyer holds the same maximum (alerts/autobuy.py MAX_STAKE): to
  *  raise it, change both. */
 export const TOP_STAKE = 35;
@@ -185,10 +190,10 @@ export function notNow(p: {
 }): string | null {
   if (p.late || p.kind !== "trade" || p.side !== "BUY" || p.price === null) return p.late;
   if (p.nthWallet > 1) return "Repeat add: only the first buy is approvable";
-  if (p.price <= LONGSHOT) return "10¢ or less";
+  if (p.price <= LONGSHOT && !isOwn(p.wallets)) return "10¢ or less";
   const l = p.live;
   if (!l) return "No current price from Polymarket: can't check it";
-  if (l.skip) return "Crypto or sports market";
+  if (l.skip && !isOwn(p.wallets)) return "Crypto or sports market";
   if (l.end && l.end - p.tradeTs > MAX_END_DAYS * 86400) return `Ends ${Math.round((l.end - p.tradeTs) / 86400)} days after the ping`;
   if (l.price >= NO_ROOM) return "99¢ or more: nothing left to win";
   // the result came in against it since the ping. Not in the first 5 minutes: this price can still be from before the trade
