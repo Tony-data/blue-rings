@@ -1,5 +1,27 @@
 [
  {
+  "at": 1798135206,
+  "title": "Will Tesla sell a Cybercab for 30k or less in 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Tesla delivered one to an outside customer at a listed $29,990; the losing side relied on the sale being invite-only, which the rules don't exclude.",
+  "covers": [
+   "0xf7dee557181d963540e3bd7e11933abe9f594b6b5249bde2357ec01fbec6b196"
+  ]
+ },
+ {
+  "at": 1798065027,
+  "title": "Will Mark Brown be the next Prime Minister of the Cook Islands following the 2026 Cook Islands parliamentary elections?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 3,
+  "why": "He won and stayed Prime Minister; the losing side relied on the words 'must be officially sworn in', but an incumbent didn't need a new swearing-in.",
+  "covers": [
+   "0x854b6efd8e8a42c1167cc1c35f98808c44aafaee39aa55093b0d4f09e141695b"
+  ]
+ },
+ {
   "at": 1798041532,
   "title": "Will Nicolás Maduro be the leader of Venezuela end of 2026?",
   "side": "Yes",
