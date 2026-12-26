@@ -21,7 +21,7 @@ export type Facts = {
   watchers: Watchers;
   lastPing: number | null; // when the newest ping arrived
   lastBuy: number | null; // the newest fill
-  lastTry: { at: number; error: string | null } | null; // the newest order that ended: filled (no error) or not
+  lastTry: { at: number; error: string | null } | null; // the newest order Polymarket answered: filled (no error) or refused
   autoSince: number; // when auto-buy was last switched on (0: before this was kept)
   brokeAt: number; // when cash was last too little for one full buy (cash.ts); 0: never
   ordersRead: number | null; // when the buyer last read the account's open orders (it needs the key and the library)
@@ -57,7 +57,10 @@ export function faults(f: Facts): Fault[] {
   else if (f.autoOn && buyer?.blocked)
     out.push({ key: "buying", text: `Polymarket takes no new bets from where ${buyer.host ?? "the buying computer"} is now (${buyer.blocked}), so auto-buys and ` +
       "approvals will be refused. The bets we hold aren't affected." });
-  else if (f.autoOn && buyer && f.lastTry?.error && refused(f.lastTry.error) && !(buyer.blocked === "" && /region/i.test(f.lastTry.error)))
+  else if (f.autoOn && buyer?.blocked === "" && /region/i.test(f.lastTry?.error ?? "")) // the order decides, not the page: 26 Dec 2026
+    out.push({ key: "buying", text: `Polymarket refused the last buy because of where ${buyer.host ?? "the buying computer"} is (${at(f.lastTry!.at)}), though its ` +
+      "own location page says bets from there are fine. This stays on until a buy really goes through." });
+  else if (f.autoOn && buyer && f.lastTry?.error && refused(f.lastTry.error))
     out.push({ key: "buying", text: `The last buy was refused (${at(f.lastTry.at)}): ${f.lastTry.error}. Unless that was about this one market, the next ones will be too.` });
   else if (f.lastPing !== null && f.now - f.lastPing > QUIET_S)
     out.push({ key: "trades", text: `Nothing from any watched wallet since ${at(f.lastPing)}. They are never all quiet for that long, ` +
@@ -90,7 +93,8 @@ export async function facts(): Promise<Facts> {
     sql`select extract(epoch from received)::float as t from sig_pings order by id desc limit 1`,
     sql`select extract(epoch from max(updated))::float as t from sig_orders where status = 'filled'`,
     sql`select extract(epoch from updated)::float as at, case when status = 'failed' then error end as error from sig_orders
-        where status in ('filled', 'failed') order by updated desc limit 1`,
+        where status = 'filled' or (status = 'failed' and coalesce(error, '') !~* '¢|for sale|not enough cash|check Polymarket|no computer')
+        order by updated desc limit 1`, // one that never got an answer from Polymarket doesn't say whether the next will be refused
   ])) as [Watchers, { key: string; value: string }[], { t: number }[], { t: number | null }[], NonNullable<Facts["lastTry"]>[]];
   const get = (key: string) => JSON.parse(settings.find((s) => s.key === key)?.value ?? "{}");
   return { now: Date.now() / 1000, watchers: ws, autoOn: !!get("auto_buy").on, lastPing: ping?.t ?? null,
@@ -176,7 +180,8 @@ if (process.argv[1]?.endsWith("health.ts")) {
   is(keys([mac({ blocked: "XX" }), beat({ blocked: "AU" })]), "buying"); // the buyer's place counts, not the backup's
   is(keys([mac({ blocked: "" }), beat({ blocked: "AU" })]), "");
   is(keys([mac({ blocked: "XX" })], { autoOn: false }), "");
-  is(keys([mac({ blocked: "" })], { lastTry: { at: now - H, error: "RequestRejectedError: Trading restricted in your region" } }), ""); // it takes them again
+  is(keys([mac({ blocked: "" })], { lastTry: { at: now - H, error: "RequestRejectedError: Trading restricted in your region" } }), "buying"); // its location page says fine, the order says no
+  is(keys([mac({ blocked: "" })], { lastTry: { at: now - H, error: null } }), ""); // a buy went through again
   for (const fine of [null, "price is over 38¢ (ping was 33.1¢ + 5¢) or not enough for sale there", "not enough cash in the account for $75",
     "Polymarket didn't answer within 20s; it may still go through, check Polymarket", "no computer with the Polymarket key picked it up within 15 minutes"])
     is(tried(fine), "");
