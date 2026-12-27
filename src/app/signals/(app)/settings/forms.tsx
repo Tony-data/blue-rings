@@ -256,7 +256,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                       <p className="text-muted">
                         {at(f.at)} · {f.wallets}{f.price === null ? "" : ` at ${(f.price * 100).toFixed(1)}¢`} · {f.via === "auto" ? "auto-buy" : "approved by tap"}
                       </p>
-                      <p>{whyFailed(f.error, f.price, f.ask, f.waited)}</p>
+                      <p>{whyFailed(f.error, f.price, f.ask, f.waited, f.wallets)}</p>
                     </li>
                   ))}
                 </ul>

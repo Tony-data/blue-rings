@@ -127,12 +127,14 @@ export const COST = 0.01;
 const TOO_FAR = 0.05; // the same 5¢ the watcher's order-book check allows
 
 /** Why a buy failed, in words. Polymarket only says "no orders found to match with FAK order"; the seller's price next
- *  to our limit (the buyer's max_price(): ping + 5¢, or 3¢ when the wallet waited with a bid, rounded down to a whole cent) says what happened. `ask` is read just
+ *  to our limit (the buyer's limit(): ping + 5¢, or 3¢ when the wallet waited with a bid, or for mrworldwide's own purchases 10¢ as long as that
+ *  stays within 90¢; rounded down to a whole cent) says what happened. `ask` is read just
  *  after the order is sent, so it can differ slightly from what the order met. */
-export function whyFailed(error: string | null, price: number | null, ask: number | null, waited?: boolean | null) {
+export function whyFailed(error: string | null, price: number | null, ask: number | null, waited?: boolean | null, wallets?: string | null) {
   if (!error) return "No reason was recorded.";
   if (price === null || ask === null || !/\b(FAK|FOK)\b/.test(error)) return error;
-  const limit = Math.min(Math.floor(Number(((price + (waited ? 0.03 : TOO_FAR)) * 100).toFixed(6))), 99);
+  const upTo = (over: number) => Math.min(Math.floor(Number(((price + over) * 100).toFixed(6))), 99);
+  const limit = waited ? upTo(0.03) : wallets === "mrworldwide" ? Math.max(upTo(TOO_FAR), Math.min(upTo(0.1), 90)) : upTo(TOO_FAR);
   const seller = `the cheapest seller wanted ${(ask * 100).toFixed(1)}¢`;
   return ask * 100 > limit + 1e-6
     ? `Too expensive: ${seller}, over our ${limit}¢ limit.`
