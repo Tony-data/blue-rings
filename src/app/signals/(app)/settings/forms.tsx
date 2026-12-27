@@ -218,7 +218,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
 
           <Block index="05 / Owner" title="Auto-buy">
             <p>
-              Every bet costs ${TOP_STAKE}, whichever wallet it copies, and less once cash + open bets are worth under about $850.
+              Every bet costs ${TOP_STAKE}, whichever wallet it copies, and less once cash + open bets are worth under about $735.
               Telegram Approve always buys. With this on, a ping that passes every Waiting check is bought the moment it arrives,
               without a tap; its Telegram message says “🤖 Auto-buying”. One outcome is auto-bought at most three
               times, once per wallet. The cap counts auto-buys over the last 24 hours; past it, pings wait for Approve.

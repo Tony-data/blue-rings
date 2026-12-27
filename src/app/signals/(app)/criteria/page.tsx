@@ -67,7 +67,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     rows: [
       ["Approve or Skip on Telegram or here. Each person decides only for themselves.", ""],
       ["An owner's Approve on Telegram buys on the shared account, at most 5¢ over the ping (3¢ when the wallet waited with a bid). Approve here opens the filled-in order in your browser, and anyone else's Telegram Approve has their own helper open the market: those place nothing by themselves.", "pings.ts · decide()"],
-      ["Every bet costs the same: $35, whichever wallet and price. Once the account (cash + open bets) is worth under about $850 it shrinks: a 17th of what the account has over $300, in $5 steps, never under $5.", "prices.ts · stakeFor(), TOP_STAKE; autobuy.py · MAX_STAKE"],
+      ["Every bet costs the same: $75, whichever wallet and price. Once the account (cash + open bets) is worth under about $735 it shrinks: a 6th of what the account has over $300, in $5 steps, never under $5.", "prices.ts · stakeFor(), TOP_STAKE; autobuy.py · MAX_STAKE"],
     ],
   },
   {
@@ -75,6 +75,7 @@ const SECTIONS: { index: string; title: string; note?: string; rows: Row[] }[] =
     title: "Why the rules changed",
     note: "Backtests replay the tracked wallets' real trades: $1,000 per approvable ping, bought 1 minute late at +1¢, Polymarket's taker fees included, held to the end. Two periods: the last 60 days and 14 Jun – 13 Oct. A change ships only if it wins in both.",
     rows: [
+      ["28 Dec · Every bet is $75 now (was $35 at most, about $30 at today's account), and shrinks once the account is worth under about $735. Ando's call. Both the wins and the losses are about two and a half times as big. In simulated years from $794, at about a buy a day, the average year ends at $1,535 instead of $1,249, but a typical one at $887 instead of $1,054, and the account falls under $300 in 39% of them instead of 3%. Up to three wallets can still be copied on one outcome, so that is $225 at most.", "prices.ts · stakeFor(), TOP_STAKE; autobuy.py · MAX_STAKE"],
       ["24 Dec · The Spirit of Ukraine>UMA is followed, approve-only (Ando asked for it): its pings show and Approve buys, auto-buy skips it. It is up $2.3M since 2021, but mostly by buying near-certain bets at 95¢ and up with about $1.8M. Of its pings in the last 14 days none could have been copied, and the 59 finished bets we could have copied since Nov 2024 lost 14.3% per $1. The Wallets page now shows the approve-only wallets as a group of their own.", "prices.ts · NO_AUTO_BUY"],
       ["24 Dec · Pings can now also be finds of our own (\"Our own find\"), not only wallets' buys: research scripts on Ando's PC hand them to the watcher. They always wait for an Approve, and only a rule that has been checked may send one. No rule for wallet pings changed.", "own.py · prices.ts isOwn()"],
       ["23 Dec (night) · Warnings, rulings and disputes now reach owners for markets made since December too. Polymarket puts every new market on a newer contract, which the site didn't read: that was 123 of the 132 December markets we pinged. And a note posted by anyone but Polymarket is no longer shown as a ruling: on the older contracts anyone can write one, and on 21 and 22 December a stranger did. No buying rule changed.", "rulings.ts · checkRulings()"],

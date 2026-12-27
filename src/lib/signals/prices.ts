@@ -98,17 +98,17 @@ export const isOwn = (wallets: string | null) => !!wallets?.startsWith("Rule: ")
 
 /** The most one bet costs, whichever wallet and price. The buyer holds the same maximum (alerts/autobuy.py MAX_STAKE): to
  *  raise it, change both. */
-export const TOP_STAKE = 35;
+export const TOP_STAKE = 75;
 
 /**
- * Dollars per bet, by what the account is worth (account.ts accountValue): a 17th of what it has over $300, in $5 steps, never
- * under $5 or over TOP_STAKE. $35 from $853 up, $20 at $600, $5 at $400. Ando, 23 Dec 2026 (was $75 hand-checked, $25 trial).
- * It doesn't earn more, it lasts: in 8,640 simulated years from $897 the account fell under $300 in 12% of them, against 50% at
- * $75 / $25 (pmt-research/rederive/portfolio/main/cap35.py). null, not read for a day: $20. Stored on the order as
- * sig_orders.stake, which the buyer spends.
+ * Dollars per bet, by what the account is worth (account.ts accountValue): a 6th of what it has over $300, in $5 steps, never
+ * under $5 or over TOP_STAKE. $75 from $735 up, $50 at $600, $15 at $400. Ando, 28 Dec 2026 (was a 17th, $35 at most). It swings
+ * more: in simulated years from $794 the average ends higher ($1,535 against $1,249), the typical one lower ($887 against $1,054),
+ * and it falls under $300 in 39% of them against 3%, at about a buy a day (pmt-research/stake75/s75b.py). null, not read for a
+ * day: $20. Stored on the order as sig_orders.stake, which the buyer spends.
  */
 export function stakeFor(account: number | null) {
-  return account === null ? 20 : Math.min(TOP_STAKE, Math.max(5, Math.round((account - 300) / 17 / 5) * 5));
+  return account === null ? 20 : Math.min(TOP_STAKE, Math.max(5, Math.round((account - 300) / 6 / 5) * 5));
 }
 
 /**
