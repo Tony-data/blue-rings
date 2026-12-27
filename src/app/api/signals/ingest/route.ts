@@ -88,7 +88,7 @@ export async function POST(request: Request) {
   }
   // An auto-buy queued for this trade goes straight back to the watcher, so the buyer starts now instead of at its next
   // heartbeat (up to 10 s later). Its claim (api/signals/orders) still makes sure only one watcher buys it.
-  type Order = { ping_id: number; token_id: string; price: number | null; last_fill: number | null; waited: boolean | null; title: string | null; outcome: string | null; stake?: number | null; claim?: string | null };
+  type Order = { ping_id: number; token_id: string; price: number | null; last_fill: number | null; waited: boolean | null; wallets: string | null; title: string | null; outcome: string | null; stake?: number | null; claim?: string | null };
   let order: Order | null = null;
   // Stored but never checked (a restarted watcher's silent copy came first, or the check hit an error): this live copy
   // does it. One caller wins the claim; a check that started over 30 s ago and never finished counts as failed.
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
       : now.queued ? `🤖 Auto-buying $${now.queued}`
       : now.capped ? "Auto-buy's daily cap is used up: Approve to buy it anyway"
       : now.manual ? `${now.manual}: Approve to buy it` : null;
-    if (now?.queued && tokenId) order = { ping_id: live, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), waited, title: str(b.title, 500), outcome: str(b.outcome, 200), stake: now.queued, claim };
+    if (now?.queued && tokenId) order = { ping_id: live, token_id: tokenId, price: num(b.price), last_fill: num(b.last_fill), waited, wallets, title: str(b.title, 500), outcome: str(b.outcome, 200), stake: now.queued, claim };
     after(async () => { // Telegram after the response: two sends take a second the buy shouldn't wait for
       await sql`update sig_pings set eval_done = true where id = ${live}`;
       const ruling = tokenId ? await pendingNote(tokenId).catch(() => null) : null;
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
     // most, then a heartbeat (10 s) brings the order. A buyer waits 12 s: an order already claimed under its code comes
     // back only here, never in a heartbeat.
     for (const until = Date.now() + (claim ? 12_000 : 2_500); ; await new Promise((r) => setTimeout(r, 50))) {
-      const [p] = (await sql`select p.id as ping_id, p.token_id, p.price, p.last_fill, p.waited, p.title, p.outcome, o.stake, o.status, o.claim,
+      const [p] = (await sql`select p.id as ping_id, p.token_id, p.price, p.last_fill, p.waited, p.wallets, p.title, p.outcome, o.stake, o.status, o.claim,
                                p.eval_at is not null and not p.eval_done and not p.notified
                                  and p.eval_at > now() - interval '30 seconds' as checking
                              from sig_pings p left join sig_orders o on o.ping_id = p.id and o.created > now() - interval '15 minutes'
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
       if (p?.status === "queued" || (p?.status === "sending" && claim && p.claim === claim)) {
         const won = claim ? await claimOrder(p.ping_id, claim) : false; // no code (an older watcher): it claims by itself
         if (won || !claim)
-          order = { ping_id: p.ping_id, token_id: p.token_id, price: p.price, last_fill: p.last_fill, waited: p.waited ?? waited, title: p.title, outcome: p.outcome, stake: p.stake, claim: won ? claim : null };
+          order = { ping_id: p.ping_id, token_id: p.token_id, price: p.price, last_fill: p.last_fill, waited: p.waited ?? waited, wallets: p.wallets, title: p.title, outcome: p.outcome, stake: p.stake, claim: won ? claim : null };
       }
       if (!p || p.status || !p.checking || Date.now() > until) break;
     }
