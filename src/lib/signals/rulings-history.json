@@ -1,5 +1,66 @@
 [
  {
+  "at": 1798747207,
+  "title": "Will 4 Jensen Huang affairs be reported by December 31?",
+  "side": "4",
+  "lean": "technical",
+  "sure": 2,
+  "why": "Reports of sex with a woman in Taiwan and another foreign woman did not raise the count, because the rules treat anyone not clearly new as already counted; the higher brackets relied on those reports.",
+  "covers": [
+   "0x299e06eadb4814c1cf381ead8e0748e730f7bef2a55a603dc1c7681ad8c4fd2a",
+   "0x9293f417ddd85d88b24b9340f49fb55132d66b2f6cd545eceaf5ce06188c328e"
+  ]
+ },
+ {
+  "at": 1798747207,
+  "title": "US x Iran effective ceasefire continues through December 31, 2026?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 3,
+  "why": "The New York Times, citing US officials, reported American warplanes hitting Iranian missile sites almost every other day for a month, so a US strike on Iran happened; Yes relied on no single dated strike being confirmed.",
+  "covers": [
+   "0x28f26f7e7bb74d6bc48d5e79291d98101afc7f08b9591c25a58743fa366e15c3",
+   "0x20009271098ec1e8582123610c2126ee6c8da85527356a38c11e86edf663ccc0",
+   "0xc1987903c50d402ff604d8070e1afc85e7a8cd2541e0e841b42b80f2f5139ad8",
+   "0xf6a6446290875620060542815117d1a75d74809d7bbd8fd45b950ffad379a096"
+  ]
+ },
+ {
+  "at": 1798747207,
+  "title": "U.S. diplomat expelled by December 31, 2026?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 2,
+  "why": "Cuba broke off relations and said a deadline for US diplomats to leave will be set, but with no deadline set yet it is not a formal order to leave; Yes relied on the announcement itself.",
+  "covers": [
+   "0x16ccb05f68290e5243db2c8a3f3ccf82330a448908bae3c9731d0b5f0ea64aa3",
+   "0x3001a05a0c70cc46ed7a052f070bcd748fa9d1026e5ee2ea7a726dbb6ac7027f",
+   "0x1e9ce461fbc5a407f0e5059106c4e6bc8548cba242ba46989ea0ffd9d66d7796"
+  ]
+ },
+ {
+  "at": 1798747207,
+  "title": "Another Iranian diplomat expelled by December 31, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Bosnia expelled four Iranians, three of them accredited diplomats, by official notice on 25 November; No relied on it being reported only by local media, days later.",
+  "covers": [
+   "0xe14ee3336f4b71c896e38b6a97070b27556f32c290fa68de36a4fde4b4fe355d"
+  ]
+ },
+ {
+  "at": 1798747207,
+  "title": "EU country blames Russia for new sabotage attack by December 31, 2026?",
+  "side": "No",
+  "lean": "plain",
+  "sure": 2,
+  "why": "Poland blamed Russian intelligence for slogans painted on monuments, but graffiti is a provocation, not sabotage or a physical attack; Yes relied on it being damage to property.",
+  "covers": [
+   "0xa07cba39ff53819a863059f0b9033f362ede8d9aa5cb3d4ef08824ecdc3956aa"
+  ]
+ },
+ {
   "at": 1798500603,
   "title": "Will Frank Ocean release a new song in 2026?",
   "side": "No",
