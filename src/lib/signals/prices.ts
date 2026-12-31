@@ -127,14 +127,16 @@ export const COST = 0.01;
 const TOO_FAR = 0.05; // the same 5¢ the watcher's order-book check allows
 
 /** Why a buy failed, in words. Polymarket only says "no orders found to match with FAK order"; the seller's price next
- *  to our limit (the buyer's limit(): ping + 5¢, or 3¢ when the wallet waited with a bid, or for mrworldwide's own purchases 10¢ as long as that
- *  stays within 90¢; rounded down to a whole cent) says what happened. `ask` is read just
- *  after the order is sent, so it can differ slightly from what the order met. */
-export function whyFailed(error: string | null, price: number | null, ask: number | null, waited?: boolean | null, wallets?: string | null) {
+ *  to our limit says what happened. The same sum as the buyer's limit() (autobuy.py): 5¢ over the last price the wallet paid, which
+ *  counts at most 10¢ over the ping, or 10¢ over the ping for mrworldwide, the extra within 90¢; 3¢ over the ping when the wallet waited
+ *  with a bid. `ask` is read just after the order is sent, so it can differ slightly from what the order met. */
+export function whyFailed(error: string | null, price: number | null, ask: number | null, waited?: boolean | null, wallets?: string | null, last?: number | null) {
   if (!error) return "No reason was recorded.";
   if (price === null || ask === null || !/\b(FAK|FOK)\b/.test(error)) return error;
-  const upTo = (over: number) => Math.min(Math.floor(Number(((price + over) * 100).toFixed(6))), 99);
-  const limit = waited ? upTo(0.03) : wallets === "mrworldwide" ? Math.max(upTo(TOO_FAR), Math.min(upTo(0.1), 90)) : upTo(TOO_FAR);
+  const cents = (p: number) => Math.min(Math.floor(Number((p * 100).toFixed(3))), 99);
+  const from = waited === false ? Math.max(price, Math.min(last ?? 0, price + 0.1)) : price;
+  const more = Math.max(from + TOO_FAR, wallets === "mrworldwide" ? price + 0.1 : 0);
+  const limit = waited ? cents(price + 0.03) : Math.max(cents(price + TOO_FAR), Math.min(cents(more), 90));
   const seller = `the cheapest seller wanted ${(ask * 100).toFixed(1)}¢`;
   return ask * 100 > limit + 1e-6
     ? `Too expensive: ${seller}, over our ${limit}¢ limit.`
