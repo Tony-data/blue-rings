@@ -159,7 +159,7 @@ export async function pnlHistory(): Promise<{ pts: { t: number; v: number }[]; d
  *  after it is the wallet buying again, not what we copied: imnice's $985 buy 11 s before ours showed as "0 s" because
  *  its next fills, in our block and 13 s later, were matched instead. No ping before it: wallet only, no time. */
 // ponytail: every buy ping of the held tokens, newest first; fine while the account holds dozens, not thousands
-// wprice: the wallet's average price over the ping's fills; wlast: its last fill (pings since 16 Dec 2026), the price
+// wprice: the wallet's average price over the ping's fills; wlast: its last fill (pings since 16 Dec 2026; since 31 Dec the highest price inside one purchase), the price
 // left on the book after a wallet that buys in one big order
 type Copied = { wallet: string | null; lag: number | null; wprice: number | null; wlast: number | null };
 async function followed(ps: Pos[]): Promise<Record<string, Copied>> {

@@ -51,7 +51,7 @@ function Block({ index, title, children }: { index: string; title: string; child
 export type Person = { id: number; name: string; email: string; is_admin: boolean };
 export type Fills = { n: number; usd: number; over: number; auto: number };
 export type Failure = { id: number; at: number; via: string; error: string | null; wallets: string | null; outcome: string | null;
-  title: string | null; url: string; price: number | null; waited: boolean | null; ask: number | null };
+  title: string | null; url: string; price: number | null; last: number | null; waited: boolean | null; ask: number | null };
 export type Speed = { here: number | null; seen: number | null; placed: number | null; filled: number | null; n: number };
 type Auto = { on: boolean; cap: number; spent: number; worth: number | null; fills: Fills | null; failed: Failure[];
   sweep: { at: number; error: string | null } | null; speed: Speed | null } | null;
@@ -256,7 +256,7 @@ export function SettingsForms({ user, bot, pushoverApp, keys, watcher, people, a
                       <p className="text-muted">
                         {at(f.at)} · {f.wallets}{f.price === null ? "" : ` at ${(f.price * 100).toFixed(1)}¢`} · {f.via === "auto" ? "auto-buy" : "approved by tap"}
                       </p>
-                      <p>{whyFailed(f.error, f.price, f.ask, f.waited, f.wallets)}</p>
+                      <p>{whyFailed(f.error, f.price, f.ask, f.waited, f.wallets, f.last)}</p>
                     </li>
                   ))}
                 </ul>

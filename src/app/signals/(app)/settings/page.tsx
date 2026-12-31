@@ -41,7 +41,7 @@ async function Settings() {
   // every buy that didn't go through, newest first, with the buyer's own reason
   const failed = user.isAdmin
     ? ((await sql`select o.ping_id as id, extract(epoch from o.created)::float as at, coalesce(o.via, 'tap') as via, o.error,
-                    p.wallets, p.outcome, p.title, p.url, p.price, p.waited, o.ask_at_buy as ask
+                    p.wallets, p.outcome, p.title, p.url, p.price, p.last_fill as last, p.waited, o.ask_at_buy as ask
                   from sig_orders o join sig_pings p on p.id = o.ping_id
                   where o.status = 'failed' order by o.created desc limit 500`) as Failure[])
     : [];

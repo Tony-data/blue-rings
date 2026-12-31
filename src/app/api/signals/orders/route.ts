@@ -34,8 +34,8 @@ export async function POST(request: Request) {
       stages = coalesce(${stages}::jsonb, o.stages)
     from sig_pings p where o.ping_id = ${pingId} and p.id = o.ping_id
       and (o.status = 'sending' or (${b.status} = 'filled' and o.status = 'failed')) -- a late fill beats "no answer"
-    returning p.title, p.outcome, p.url, p.price, p.waited, p.wallets, o.via`) as
-    { title: string | null; outcome: string | null; url: string; price: number | null; waited: boolean | null; wallets: string | null; via: string | null }[];
+    returning p.title, p.outcome, p.url, p.price, p.last_fill, p.waited, p.wallets, o.via`) as
+    { title: string | null; outcome: string | null; url: string; price: number | null; last_fill: number | null; waited: boolean | null; wallets: string | null; via: string | null }[];
   const p = rows[0];
   if (p) {
     const what = `${p.outcome ?? "?"} · ${p.title ?? ""}`.trim();
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
           (p.price !== null ? ` (ping ${cents(p.price)}, ${usd / shares >= p.price ? "+" : "−"}${cents(Math.abs(usd / shares - p.price))})` : "") +
           ` · ${shares.toFixed(1)} shares\n${p.url}`
         : `💸 Order sent for ${what}: Polymarket is still matching it, check the position.\n${p.url}`
-      : `⚠️ Didn't buy ${what}: ${whyFailed(text(b.error, 300), p.price, ask, p.waited, p.wallets)}\n${p.url}`);
+      : `⚠️ Didn't buy ${what}: ${whyFailed(text(b.error, 300), p.price, ask, p.waited, p.wallets, p.last_fill)}\n${p.url}`);
   }
   return Response.json({ ok: !!p });
 }
