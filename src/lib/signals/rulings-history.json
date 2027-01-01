@@ -1,5 +1,33 @@
 [
  {
+  "at": 1798772402,
+  "title": "Will 4 Jensen Huang affairs be reported by December 31?",
+  "side": "4",
+  "lean": "technical",
+  "sure": 2,
+  "why": "A New York Times diagram showed an unnamed woman in Taiwan and 'other women', but short labels without any text don't confirm at least five affairs; the higher brackets relied on that diagram.",
+  "covers": [
+   "0x299e06eadb4814c1cf381ead8e0748e730f7bef2a55a603dc1c7681ad8c4fd2a",
+   "0x9293f417ddd85d88b24b9340f49fb55132d66b2f6cd545eceaf5ce06188c328e",
+   "0xd7bc28d62c28cb65f437cf5c9233f4c59beff567ad23e46cef38b2f64a6c36cc"
+  ]
+ },
+ {
+  "at": 1798763407,
+  "title": "Next Grok Model (4.8+) released by December 31, 2026?",
+  "side": "Yes",
+  "lean": "plain",
+  "sure": 2,
+  "why": "xAI announced Grok 5 on 31 December and anyone paying for the Ultra plan could use it, so it was released; No relied on the words 'closed beta'.",
+  "covers": [
+   "0x925f90e5e7cdc613088ffe37684bc6d508f4855656eeaede0c5e8d8f5947e874",
+   "0xf691549232b5e6334fc4dc894d9d300d1d5001c748ba3ddd3afc0e0ee4926a6c",
+   "0x363d3052cd16b14707fa5557395c8c47a76e6a760d1c8a00fbfe9c1e546275a6",
+   "0xab1cab1af212a39019e6cccb0e31fcb3f86bb7881776300bbd71d3065b86ef3e",
+   "0x1841b56f89a74a44b1c433848c2ebcfc93d36e917263ebb6018aefff3a99b37a"
+  ]
+ },
+ {
   "at": 1798747207,
   "title": "Will 4 Jensen Huang affairs be reported by December 31?",
   "side": "4",
@@ -58,6 +86,17 @@
   "why": "Poland blamed Russian intelligence for slogans painted on monuments, but graffiti is a provocation, not sabotage or a physical attack; Yes relied on it being damage to property.",
   "covers": [
    "0xa07cba39ff53819a863059f0b9033f362ede8d9aa5cb3d4ef08824ecdc3956aa"
+  ]
+ },
+ {
+  "at": 1798747207,
+  "title": "Will 5 Jensen Huang affairs be reported by December 31?",
+  "side": "No",
+  "lean": "technical",
+  "sure": 2,
+  "why": "Reports of sex with a woman in Taiwan and another foreign woman did not lift the count to five, because anyone not clearly new is treated as already counted; Yes relied on those reports.",
+  "covers": [
+   "0xd7bc28d62c28cb65f437cf5c9233f4c59beff567ad23e46cef38b2f64a6c36cc"
   ]
  },
  {
