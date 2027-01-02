@@ -12,7 +12,7 @@ import { closeMessage, telegramAll } from "./phone";
 import { whyNotNow } from "./pings";
 import { TOP_STAKE, isOwn, needsTap, stakeFor } from "./prices";
 
-/** Most auto-buys one outcome gets, whichever wallets they copy: $225 at $75 a bet. Until 23 Dec 2026 it was two hand-checked
+/** Most auto-buys one outcome gets, whichever wallets they copy: $105 at $35 a bet. Until 23 Dec 2026 it was two hand-checked
  *  wallets, and a trial wallet only when nothing held the outcome, a rule from when bets were $75 and $25. A second and a third
  *  wallet agreeing did as well as a first one (pmt-research/agree/RESULT.md). */
 export const MAX_PER_OUTCOME = 3;
